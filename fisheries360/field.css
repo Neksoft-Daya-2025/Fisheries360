@@ -174,6 +174,35 @@
   .water-record-scroll{max-height:none;overflow:visible}
   .water-record-scroll thead th{position:static}
 }
+
+/* Signed-in team reference */
+.team-help{max-width:1280px}
+.team-help [hidden]{display:none!important}
+.team-help .help-tools{display:flex;flex-wrap:wrap;align-items:end;gap:14px;margin-bottom:12px}
+.help-tools label{flex:1 1 200px;min-width:0;font-weight:600}
+.help-tools label:first-child{flex-grow:2}
+.help-tools :is(input,select){display:block;width:100%;margin-top:6px;min-height:44px}
+.team-help .help-link{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-weight:600;min-height:40px}
+.team-help .help-link:hover{text-decoration:underline}
+.team-help #help-count{margin:12px 0}
+.help-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;align-items:start}
+.team-help .help-section{min-width:0;margin:0}
+.team-help .help-section h2{font-size:18px;margin:0 0 12px}
+.help-section time{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+.help-item{border-top:1px solid var(--line);overflow-wrap:anywhere}
+.help-item summary,.help-item h3{padding:15px 0;margin:0;font-size:15px;line-height:1.45;font-weight:600}
+.help-item summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.help-item summary::-webkit-details-marker{display:none}
+.help-item summary::after{content:"+";color:var(--accent);font-size:20px;line-height:1}
+.help-item[open] summary::after{content:"−"}
+.help-item p{max-width:68ch;font-size:14px;line-height:1.65;margin:0 0 10px}
+.help-item .help-example{padding:10px 14px;border-left:3px solid var(--accent);background:var(--surface-subtle)}
+.help-item .help-link{margin-bottom:8px}
+@media(max-width:600px){
+  .help-tools label{flex-basis:100%}
+  .help-tools .help-link{margin-left:auto}
+  .team-help .help-link{min-height:44px}
+}
 .record-grid tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 @media screen and (min-width:900px){
   #record-dialog:has(.record-grid-wide){width:min(1080px,94vw)}

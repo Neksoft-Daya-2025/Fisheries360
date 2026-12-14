@@ -243,6 +243,7 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+ if(k==="documentation"||k==="changelog")return teamHelpContent(k);
  if(k==="taxWorkbench")return canReadModule(k)?taxWorkbenchContent():"";
  if(k==="biologicalReport")return canReadModule(k)?biologicalReportContent():"";
  if(["myWorkspace","leaveReview"].includes(k))return canReadModule(k)?employeeWorkspaceContent(k):"";

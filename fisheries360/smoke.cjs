@@ -219,7 +219,10 @@ const context = vm.createContext({
   URLSearchParams,
   Blob,
   location: { hash: "#overview" },
+  navigator: { onLine:true },
   document: {
+    addEventListener() {},
+    getElementById(id) { return query("#"+id); },
     querySelector: query,
     querySelectorAll() {
       return [];
@@ -230,6 +233,8 @@ const context = vm.createContext({
   },
   window: { addEventListener() {}, print() {} },
   fetch: fetchMock,
+  setInterval() { return 1; },
+  clearInterval() {},
   setTimeout() {
     return 1;
   },
@@ -261,6 +266,7 @@ async function main() {
   run(fs.readFileSync("onboarding.js", "utf8"));
   run(fs.readFileSync("management.js", "utf8"));
   run(fs.readFileSync("field.js","utf8"));
+  run(fs.readFileSync("help.js","utf8"));
   run(fs.readFileSync("app.js", "utf8"));
   await new Promise(setImmediate);
   assert.match(node("#app").innerHTML, /Farm overview/);
@@ -269,14 +275,43 @@ async function main() {
     "1",
   );
   const modules = run("Object.keys(definitions)");
+  for(const route of ["documentation","changelog"]){
+    assert(modules.includes(route));
+    assert(run(`nav().includes('href="#${route}"')`));
+  }
+  assert.deepEqual(Array.from(run(`Object.values(teamGuide).flat()
+    .map(entry=>entry[3]).filter(k=>!["overview","reports"].includes(k)&&!definitions[k])`)),[]);
   assert.ok(modules.length >= 29);
   for (const k of [...modules, "reports"]) {
     context.location.hash = "#" + k;
     run("render()");
     assert.match(node("#app").innerHTML, /Local workspace/);
+    if(k==="documentation")assert.match(node("#app").innerHTML,/Feed conversion ratio/);
+    if(k==="changelog")assert.match(node("#app").innerHTML,/Radar moved to Overview/);
     if (k !== "reports" && !run(`definitions["${k}"]?.control`))
       assert.match(node("#register-results").innerHTML, /<table>/);
   }
+  // Exercise the guide filters with two representative groups in the mock DOM.
+  const entries=[{textContent:"Dissolved oxygen (DO)"},{textContent:"Feed conversion ratio (FCR)"}];
+  const groups=entries.map((entry,i)=>({
+    dataset:{helpGroup:String(i)},
+    querySelector:()=>({textContent:i?"Fish & feeding":"Water & weather"}),
+    querySelectorAll:()=>[entry],
+  }));
+  context.location.hash="#documentation";
+  const originalQuery=context.document.querySelectorAll;
+  context.document.querySelectorAll=selector=>selector===".help-section"?groups:[];
+  node("#help-query").focus=()=>{};
+  run("render()");
+  node("#help-query").value="fcr";
+  node("#help-query").oninput();
+  assert(groups[0].hidden && !groups[1].hidden && entries[1].open);
+  node("#help-topic").value="0";
+  node("#help-topic").onchange();
+  assert.match(node("#help-count").textContent,/No matches/);
+  node("#help-clear").onclick();
+  assert(groups.every(g=>!g.hidden));
+  context.document.querySelectorAll=originalQuery;
   run("openForm('ponds')");
   await submit({
     name: "New pond",
@@ -372,6 +407,9 @@ async function main() {
   assert.equal(documents[1].mortality.pop().count,2);
   // The mock session and state endpoints restore the admin fixture on refresh.
   run("user.role='operator';data.access={permissions:['production.read','production.create']}");
+  assert(run('canReadModule("documentation") && canReadModule("changelog")'));
+  assert.match(run('teamHelpContent("documentation")'),/href="#readings"/);
+  assert.doesNotMatch(run('teamHelpContent("documentation")'),/href="#(?:journal|iot|payrollRuns|audit)"/);
   context.location.hash = "#expenses";
   run("render()");
   assert.ok(!node("#app").innerHTML.includes('id="add"'));

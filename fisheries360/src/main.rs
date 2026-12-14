@@ -657,6 +657,7 @@ fn application(state: AppState) -> Router {
         .route("/site/", get(|| async { Html(include_str!("../website/index.html")) }))
         .route("/site/{name}", get(website::asset))
         .route("/template-assets/{name}",get(template_asset))
+        .route("/help.js",get(||async { ([(header::CONTENT_TYPE,"text/javascript; charset=utf-8")],include_str!("../help.js")) }))
         .route("/management.js",get(||async { ([(header::CONTENT_TYPE,"text/javascript; charset=utf-8")],include_str!("../management.js")) }))
         .route(
             "/onboarding.js",

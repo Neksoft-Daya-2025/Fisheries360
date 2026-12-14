@@ -296,7 +296,7 @@ async fn router_serves_assets_protects_data_and_rejects_cross_origin_writes() {
     let html = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
     assert!(std::str::from_utf8(&html).unwrap().contains("erp.js"));
     for path in [
-        "/app.js", "/erp.js", "/styles.css", "/site/", "/site/index.html",
+        "/app.js", "/erp.js", "/help.js", "/styles.css", "/site/", "/site/index.html",
         "/site/features.html", "/site/fish.html", "/site/reports.html",
         "/site/cages.html", "/site/cages.webp", "/site/system.webp", "/site/scene.htm",
         "/site/operations.html", "/site/water.html", "/site/business.html",

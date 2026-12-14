@@ -15,6 +15,8 @@ try {
     if ($Check) {
         & $cargoCommand test --bin fisheries360
         if ($LASTEXITCODE -ne 0) { throw 'Rust checks failed.' }
+        & node --check help.js
+        if ($LASTEXITCODE -ne 0) { throw 'Team documentation syntax check failed.' }
         & node --check app.js
         if ($LASTEXITCODE -ne 0) { throw 'Dashboard syntax check failed.' }
         & node --check erp.js

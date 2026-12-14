@@ -1,7 +1,7 @@
 // Cache only the public interface. Sessions, records and telemetry always use the network.
-const cacheName="fisheries-shell-1";
+const cacheName="fisheries-shell-2";
 const assets=["/","/app.webmanifest","/icon-192.png","/icon-512.png",
-  "/styles.css","/field.css","/template-assets/fonts.css","/template-assets/smarthr.css",
+  "/styles.css","/field.css","/help.js","/template-assets/fonts.css","/template-assets/smarthr.css",
   "/template-assets/tabler-icons.woff2",...["400","500","600"].map(w=>"/template-assets/instrument-sans-"+w+"-normal.woff2"),
   ...["erp","enterprise","commerce","finance","monitoring","onboarding","management","field","app"].map(name=>"/"+name+".js")];
 self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(assets))));

@@ -241,6 +241,10 @@ const workspaceSections = [
     ["Farms & setup","grid","onboarding farmProfiles farms portfolio"],
     ["Users & access","users","users memberships roleMatrix"],
     ["Security & audit","shield","securityCenter securityEvents audit"]
+  ]],
+  ["Help", [
+    ["Documentation","document","documentation"],
+    ["Changelog","checklist","changelog"]
   ]]
 ];
 const navigationGroups = workspaceSections.flatMap(([section, groups]) =>
@@ -253,7 +257,9 @@ const menuKeywords = {
   iot:"iot sensors gateway simulation simulator mqtt telemetry",
   samples:"growth weight sampling", feed:"feeding ration", weather:"rain forecast wind",
   documents:"approvals inbox", harvestPlanner:"yield forecast", inventory:"stock supplies",
-  myWorkspace:"my wages payslip leave", onboarding:"getting started setup"
+  myWorkspace:"my wages payslip leave", onboarding:"getting started setup",
+  documentation:"team guide terminology glossary definitions manual training",
+  changelog:"release notes updates what’s new changes history"
 };
 function smartIcon(key) {
   const icons = {
@@ -278,7 +284,7 @@ function nav(query = "") {
     const groups=navigationGroups.filter(g=>g.section===section).map(group=>{
       const keys=group.keys.filter(k=>(definitions[k]||k==="overview"||k==="reports")&&matches(k,group.title+" "+section));
       if(!keys.length)return "";
-      if(section==="Daily work")return link(keys[0],group.title,group.icon);
+      if(section==="Daily work"||section==="Help")return link(keys[0],group.title,group.icon);
       const open=terms.length>0||keys.includes(active);
       return `<details class="nav-group" ${open?"open":""}><summary><span class="nav-icon">${smartIcon(group.icon)}</span><span>${esc(group.title)}</span></summary><div class="nav-children">${keys.map(k=>link(k,definitions[k]?.title||"Performance & reports")).join("")}</div></details>`;
     }).join("");
@@ -518,6 +524,7 @@ function render() {
   const rail=document.querySelector(".pond-rail");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();
+  if(k==="documentation"||k==="changelog")bindTeamHelp(k);
 }
 function selectable(source, k) {
   let rows = list(source);
