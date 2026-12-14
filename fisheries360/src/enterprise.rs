@@ -252,7 +252,7 @@ pub async fn set_period(
 }
 pub async fn sessions(State(state): State<AppState>, h: HeaderMap) -> ApiResult<Json<Value>> {
     local_request(&h)?;
-    database(state,move|c|{let u=auth::user(c,&h)?;let mut stmt=c.prepare("SELECT s.token_hash,s.user_id,u.name,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.expires>?1 AND (?2='admin' OR s.user_id=?3) ORDER BY s.expires DESC LIMIT 200").map_err(internal)?;let current=auth::digest(&auth::token(&h));let rows=stmt.query_map(params![auth::epoch(),u.role,u.id],|r|{let id:String=r.get(0)?;Ok(json!({"id":id,"userId":r.get::<_,i64>(1)?,"username":r.get::<_,String>(2)?,"expires":r.get::<_,i64>(3)?,"current":id==current}))}).map_err(internal)?.collect::<Result<Vec<_>,_>>().map_err(internal)?;Ok(Json(json!(rows)))}).await
+    database(state,move|c|{let u=auth::user(c,&h)?;let mut stmt=c.prepare("SELECT s.token_hash,s.user_id,u.name,s.expires,sc.device FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN session_clients sc ON sc.session=s.token_hash WHERE s.expires>?1 AND (?2='admin' OR s.user_id=?3) ORDER BY s.expires DESC LIMIT 200").map_err(internal)?;let current=auth::digest(&auth::token(&h));let rows=stmt.query_map(params![auth::epoch(),u.role,u.id],|r|{let id:String=r.get(0)?;Ok(json!({"id":id,"userId":r.get::<_,i64>(1)?,"username":r.get::<_,String>(2)?,"expires":r.get::<_,i64>(3)?,"device":r.get::<_,Option<String>>(4)?,"current":id==current}))}).map_err(internal)?.collect::<Result<Vec<_>,_>>().map_err(internal)?;Ok(Json(json!(rows)))}).await
 }
 pub async fn revoke_session(
     State(state): State<AppState>,

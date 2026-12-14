@@ -138,6 +138,8 @@ async function fetchMock(path, options) {
     result = setup
       ? { setupRequired: true }
       : { setupRequired: false, user: account };
+  else if (path === "/api/account") result={profile:{},farms:[],history:[]};
+  else if (path === "/api/users/invitations") result={invites:[],history:[]};
   else if (path === "/api/farms") result = assigned;
   else if (path === "/api/users") result = [{ ...account, disabled: false }];
   else if (path === "/api/portfolio")
@@ -267,6 +269,7 @@ async function main() {
   run(fs.readFileSync("management.js", "utf8"));
   run(fs.readFileSync("field.js","utf8"));
   run(fs.readFileSync("help.js","utf8"));
+  run(fs.readFileSync("account.js","utf8"));
   run(fs.readFileSync("app.js", "utf8"));
   await new Promise(setImmediate);
   assert.match(node("#app").innerHTML, /Farm overview/);

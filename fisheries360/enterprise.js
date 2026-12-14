@@ -167,7 +167,7 @@ async function loadEnterprise() {
     documentStatus = "";
   }
   const admin = user.role === "admin";
-  const [docs, sessions, periods, roles, grants, events, mfa, setup, outlook, ownWorkspace, leaveQueue] = await Promise.all([
+  const [docs, sessions, periods, roles, grants, events, mfa, setup, outlook, ownWorkspace, leaveQueue, personal, team] = await Promise.all([
     api(
       "/api/documents?" +
         new URLSearchParams({
@@ -185,8 +185,13 @@ async function loadEnterprise() {
     hasPermission("production.read") ? api("/api/harvest-outlook") : [],
     api("/api/employee/own"),
     hasPermission("people.read") ? api("/api/employee/leave") : [],
+    api("/api/account"),
+    admin ? api("/api/users/invitations") : {invites:[],history:[]},
   ]);
   if(loadingUser!==user||loadingFarm!==selectedFarm)return;
+  accountData=personal;
+  teamData=team;
+  applyAppearance();
   approvalDocs = docs;
   documentFarm = selectedFarm;
   sessionRows = sessions;
@@ -243,6 +248,8 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+ if(k==="myAccount")return personalAccount();
+ if(k==="accountManagement")return managementAccount();
  if(k==="documentation"||k==="changelog")return teamHelpContent(k);
  if(k==="taxWorkbench")return canReadModule(k)?taxWorkbenchContent():"";
  if(k==="biologicalReport")return canReadModule(k)?biologicalReportContent():"";

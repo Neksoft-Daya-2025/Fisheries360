@@ -1,6 +1,7 @@
 mod sso;
 mod employee_workspace;
 mod auth;
+mod account;
 mod demo;
 mod domain;
 mod enterprise;
@@ -62,6 +63,7 @@ fn initialize(path: &std::path::Path) -> ApiResult<()> {
     iot::schema(&conn)?;
     weather::schema(&conn)?;
     enterprise::schema(&conn)?;
+    account::schema(&conn)?;
     employee_workspace::schema(&conn)?;
     sso::schema(&conn)?;
     storage::schema(&conn)?;
@@ -206,7 +208,7 @@ async fn setup(
 ) -> ApiResult<Response> {
     local_request(&h)?;
     let (user, cookie) = auth::login(state.clone(), v, true).await?;
-    audit_login(state, &user, "setup.completed").await?;
+    audit_login(state, &user, "setup.completed", &cookie, &h).await?;
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({"user":user}))).into_response())
 }
 async fn login(
@@ -216,7 +218,7 @@ async fn login(
 ) -> ApiResult<Response> {
     local_request(&h)?;
     let (user, cookie) = auth::login(state.clone(), v, false).await?;
-    audit_login(state, &user, "login.succeeded").await?;
+    audit_login(state, &user, "login.succeeded", &cookie, &h).await?;
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({"user":user}))).into_response())
 }
 async fn logout(State(state): State<AppState>, h: HeaderMap) -> ApiResult<Response> {
@@ -518,9 +520,9 @@ async fn edit_user(
             c,
             &u,
             None,
-            "user.updated",
+            if v["resetPassword"].is_string() { "password.reset" } else { "user.updated" },
             &id.to_string(),
-            json!({"role":updated.role,"disabled":v["disabled"]}),
+            json!({"role":v["role"],"disabled":v["disabled"]}),
         )?;
         Ok(Json(updated.public()))
     })
@@ -789,6 +791,11 @@ fn application(state: AppState) -> Router {
             get(enterprise::memberships).post(enterprise::assign_role),
         )
         .route("/api/security-events", get(enterprise::security_events))
+        .route("/account.js", get(|| async { ([(header::CONTENT_TYPE,"text/javascript; charset=utf-8")],include_str!("../account.js")) }))
+        .route("/api/account", get(account::get_account).post(account::update).layer(DefaultBodyLimit::max(112 * 1024)))
+        .route("/api/account/{action}", post(account::security))
+        .route("/api/users/invitations", get(account::team).post(account::invite))
+        .route("/api/join", post(account::join))
         .route("/api/session", get(session))
         .route("/api/setup", post(setup))
         .route("/api/login", post(login))
@@ -831,7 +838,7 @@ async fn security_headers(mut response: Response) -> Response {
     if is_scene {
         headers.insert(header::CONTENT_SECURITY_POLICY, website::SCENE_POLICY.parse().unwrap());
     } else {
-        headers.insert(header::CONTENT_SECURITY_POLICY,"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'".parse().unwrap());
+        headers.insert(header::CONTENT_SECURITY_POLICY,"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'".parse().unwrap());
     }
     response
 }
@@ -839,15 +846,18 @@ async fn security_headers(mut response: Response) -> Response {
 #[path = "enterprise_tests.rs"]
 mod enterprise_tests;
 
-async fn audit_login(state: AppState, value: &Value, action: &'static str) -> ApiResult<()> {
+async fn audit_login(state: AppState, value: &Value, action: &'static str, cookie: &str, h: &HeaderMap) -> ApiResult<()> {
     let u = auth::User {
         id: value["id"].as_i64().unwrap(),
         name: value["name"].as_str().unwrap().into(),
         role: value["role"].as_str().unwrap().into(),
         farms: serde_json::from_value(value["farms"].clone()).map_err(internal)?,
     };
+    let device = account::device(h);
+    let session = auth::digest(cookie.trim_start_matches("f360_session=").split(';').next().unwrap_or(""));
     database(state, move |c| {
-        enterprise::event(c, &u, None, action, &u.id.to_string(), json!({}))
+        c.execute("INSERT INTO session_clients(session,device) SELECT token_hash,?1 FROM sessions WHERE token_hash=?2",params![device,session]).map_err(internal)?;
+        enterprise::event(c, &u, None, action, &u.id.to_string(), json!({"device":device}))
     })
     .await
 }

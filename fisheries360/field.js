@@ -70,7 +70,18 @@ function bindField(){
     const rows=waterAlerts();
     fieldSheet("Water alerts · "+rows.length,rows.map(a=>`<a href="#monitoring" data-pond="${esc(a.pond.id)}" data-metric="${a.key}"><strong>${esc(a.pond.name)} · ${esc(a.label)}</strong><span>${esc(a.status)}${a.r?" · "+num(a.value)+" "+esc(a.unit):""}</span></a>`).join("")||"<p>No active water alerts.</p>");
   });
-  on("theme-toggle",()=>setFieldTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
+  on("theme-toggle",async()=>{
+    const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
+    const previous=accountData;
+    try{
+      const saved=await api("/api/account","POST",{language:"en",...previous.profile,theme});
+      if(previous!==accountData)return;
+      accountData.profile=saved;
+      setFieldTheme(theme);
+      const select=document.querySelector('#profile-settings [name="theme"]');
+      if(select)select.value=theme;
+    }catch(error){toast(error.message)}
+  });
   setFieldTheme(document.documentElement.dataset.theme||"light");
   const identity=user.id+"/"+selectedFarm;
   if(fieldIdentity!==identity){fieldIdentity=identity;fieldWarnings=null}
@@ -78,8 +89,14 @@ function bindField(){
     const alerts=waterAlerts();
     const signature=a=>JSON.stringify([a.pond.id,a.key,a.status]);
     const fresh=alerts.filter(a=>fieldWarnings&&!fieldWarnings.has(signature(a)));
-    if(fresh.length&&phoneLayout?.matches)toast(fresh[0].pond.name+" · "+fresh[0].label+" · "+fresh[0].status+(fresh.length>1?" +"+(fresh.length-1):""));
+    if(accountData.profile.waterAlerts!==false&&fresh.length&&phoneLayout?.matches)toast(fresh[0].pond.name+" · "+fresh[0].label+" · "+fresh[0].status+(fresh.length>1?" +"+(fresh.length-1):""));
     fieldWarnings=new Set(alerts.map(signature));
+  }
+  if(accountData.profile.taskAlerts!==false&&canReadModule("tasks")&&current()==="overview"){
+    const due=list("tasks").filter(t=>t.dueDate&&t.dueDate<=today()&&!t.completed&&t.status!=="Completed");
+    const key=identity+"/"+today()+"/"+due.map(t=>t.id).join(",");
+    if(due.length&&reminderKey!==key)toast(accountText(due.length+" tasks due or overdue",due.length+" कार्य आज या पहले देय हैं"));
+    reminderKey=key;
   }
   updateQueue();
   if(fieldQueue().length&&!syncingField)setTimeout(syncField,250);

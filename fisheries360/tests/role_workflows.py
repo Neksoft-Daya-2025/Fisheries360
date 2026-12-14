@@ -386,6 +386,12 @@ def run(server, exe, directory, environment):
                 flush=True,
             )
         print("problems", problems, flush=True)
+        if "--accounts" in sys.argv:
+            from account_workflows import check_accounts
+            check_accounts(pages, api, base, pwd, environment)
+            assert not problems, problems
+            b.close()
+            return
         flows(pages, exe, directory, environment)
         assert not problems, problems
         b.close()

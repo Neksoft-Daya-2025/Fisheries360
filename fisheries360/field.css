@@ -113,7 +113,67 @@
 [data-theme=dark] #field-sheet :is(button,a){color:var(--text)}
 .pond-rail{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 
-/* Read-only register details. Keep edit and creation dialogs at their usual size. */
+/* Account navigation and personal settings */
+.shell .header:has(.acct-menu[open]){z-index:32;position:relative;overflow:visible}
+.acct-menu{position:relative;flex:none}
+.acct-menu summary,.acct-identity,.acct-bar,.acct-feed li,.acct-links{display:flex;align-items:center;gap:12px}
+.acct-menu summary{cursor:pointer;min-height:44px;list-style:none;gap:8px}
+.acct-menu summary::-webkit-details-marker{display:none}
+.acct-avatar{width:38px;height:38px;flex:none;display:grid;place-items:center;background:#09686e;color:white;border-radius:50%;font-weight:700;overflow:hidden}
+.acct-avatar img{width:100%;height:100%;object-fit:cover}
+.acct-who{max-width:14ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.acct-who small,.acct-feed small,.acct-identity small,.acct-feed time{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.acct-dropdown{position:absolute;right:0;top:calc(100% + 6px);width:min(256px,85vw);padding:8px;border:1px solid var(--line);background:var(--surface);box-shadow:0 12px 30px #102d4026;border-radius:14px;max-height:calc(100dvh - 150px);overflow:auto;overflow-wrap:anywhere}
+.shell .acct-dropdown :is(a,strong,button,#theme-toggle){display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;padding:10px 12px;min-height:44px;color:var(--text);font-size:14px;white-space:normal}
+.acct-dropdown :is(a,button):hover{background:var(--surface-subtle)}
+.acct-dropdown strong{border-bottom:1px solid var(--line)}
+.acct-layout,.acct-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.acct-layout>*,.acct-fields>*,.acct-feed li>*,.acct-identity>*,.acct-admin .actions{min-width:0}
+.acct-layout,.acct-admin,.accept-invite{overflow-wrap:anywhere}
+.acct-layout .panel,.acct-admin>.panel{margin-bottom:18px}
+.acct-layout :is(h2,h3),.acct-admin h2{margin:0 0 12px;font-size:18px}
+.acct-layout h3{margin:20px 0 10px;font-size:15px}
+.acct-identity{padding-bottom:18px;border-bottom:1px solid var(--line)}
+.acct-identity h2{margin:0}
+.acct-identity .acct-avatar{width:64px;height:64px;font-size:21px}
+.acct-fields{gap:0 12px}
+#profile-settings label,.accept-invite label{display:grid;gap:6px;margin-top:14px;font-size:14px}
+#profile-settings .acct-check{display:flex;align-items:center;min-height:44px;margin:0;gap:10px}
+#profile-settings .acct-check input{width:18px;height:18px;flex:none}
+#profile-settings input[type=file]{font-size:13px;padding:8px}
+.acct-layout :is(button,select,input),.acct-admin :is(button,input),.accept-invite :is(button,input){max-width:100%;min-width:0}
+.acct-layout .panel>a,.acct-links a,.accept-invite a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600;margin-inline:6px}
+.acct-links{flex-wrap:wrap;gap:2px 12px;margin-bottom:14px}
+.acct-access summary{cursor:pointer;padding:12px 0;border-top:1px solid var(--line)}
+.acct-bar,.acct-feed li{flex-wrap:wrap;justify-content:space-between}
+.acct-feed{list-style:none;margin:0;padding:0;max-height:56dvh;overflow:auto}
+.acct-feed li{padding:14px 0;border-bottom:1px solid var(--line);gap:8px}
+.acct-feed li[hidden],#clear-photo[hidden]{display:none}
+.acct-feed small{margin-top:4px}
+.acct-admin .actions{flex-wrap:wrap;max-width:100%}
+#team-filter{width:100%;max-width:440px;margin:6px 0}
+.accept-invite{padding:16px;max-width:480px;margin:6vh auto}
+.accept-invite input{font-size:16px;width:100%}
+.accept-invite [role=alert],#account-result{color:var(--danger)}
+.acct-layout pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1080px){
+  .acct-layout{grid-template-columns:minmax(0,1fr);gap:0}
+  .acct-who{display:none}
+}
+@media(max-width:800px){
+  .acct-menu{order:3}
+  .acct-feed{max-height:none;overflow:visible}
+  .acct-admin .actions{justify-content:flex-start;flex-shrink:1}
+  .acct-admin .actions button{flex:auto;white-space:normal}
+  .acct-layout button,.accept-invite button{min-height:44px;white-space:normal}
+  .acct-layout .panel>a{margin:0}
+  .acct-admin .acct-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+  .acct-admin .acct-links a{margin:0}
+}
+@media(max-width:540px){
+  .acct-fields{grid-template-columns:minmax(0,1fr)}
+  #profile-settings .primary,#logout-all,#account-password{width:100%}
+}
 #grant-preview{
   margin:16px 0 4px;padding:12px 14px;border-left:3px solid var(--accent);
   background:var(--surface-subtle);color:var(--text);border-radius:6px;

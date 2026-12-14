@@ -108,7 +108,7 @@ async function api(path, method = "GET", body, farm = selectedFarm, requestKey =
 function authScreen(setup = false, message = "") {
   if(centreWeather)resetCentre();
   document.querySelector("#field-sheet")?.close();
-  fieldIdentity=null;
+  fieldIdentity=null; reminderKey=""; accountData={profile:{},farms:[],history:[]}; teamData={invites:[],history:[]};
   stopWaterPreview();
   mfaEnrollment=null; mfaRecovery=[]; mfaStatus={};
   weatherSnapshot=null; weatherFarm=null; monitoringPond="";
@@ -141,6 +141,7 @@ function authScreen(setup = false, message = "") {
   };
 }
 async function initialize() {
+  if(location.hash.startsWith("#join="))return acceptInvite();
   document.querySelector("#app").textContent = "Connecting to Fisheries 360…";
   try {
     const session = await api("/api/session");
@@ -226,7 +227,8 @@ const workspaceSections = [
     ["Customer returns","refresh","customerCreditNotes customerRefunds returnsReport"]
   ]],
   ["Finance", [
-    ["Accounts & expenses","money","expenses funds journal journalAdjustments accounts accountStatuses periods reversals"],
+    ["General ledger","money","accounts accountStatuses journal journalAdjustments periods reversals"],
+    ["Expenses & funds","money","expenses funds"],
     ["Banking","bank","bankAccounts bankStatementImports bankStatements bankReconciliations bankStatementVoids bankReport"],
     ["Projects & budgets","chart","costCentres projects budgets budgetAmendments budgetReport costReport"],
     ["Fish costing","fish","biologicalPolicies batchCostAllocations harvestCostTransfers saleCostReleases biologicalReport"],
@@ -237,9 +239,11 @@ const workspaceSections = [
     ["Staff & leave","users","myWorkspace employees attendance leaveReview"],
     ["Payroll","money","payrollRuns payrollSettlements payrollRemittances payslips payroll payrollRuleSets payrollRules"]
   ]],
+  ["Account", [["My account","users","myAccount"]]],
   ["Administration", [
+    ["Account management","users","accountManagement users memberships roleMatrix"],
     ["Farms & setup","grid","onboarding farmProfiles farms portfolio"],
-    ["Users & access","users","users memberships roleMatrix"],
+
     ["Security & audit","shield","securityCenter securityEvents audit"]
   ]],
   ["Help", [
@@ -252,6 +256,8 @@ const navigationGroups = workspaceSections.flatMap(([section, groups]) =>
 );
 const navigationIndex = new Map(navigationGroups.flatMap(group => group.keys.map(key => [key, group])));
 const menuKeywords = {
+  myAccount:"profile password settings photo appearance language notifications account security",
+  accountManagement:"team invite login access users reset password devices",
   monitoring:"oxygen dissolved oxygen do ph ammonia turbidity temperature clarity water quality",
   fishMonitoring:"camera sonar fish count location tracking health",
   iot:"iot sensors gateway simulation simulator mqtt telemetry",
@@ -284,7 +290,7 @@ function nav(query = "") {
     const groups=navigationGroups.filter(g=>g.section===section).map(group=>{
       const keys=group.keys.filter(k=>(definitions[k]||k==="overview"||k==="reports")&&matches(k,group.title+" "+section));
       if(!keys.length)return "";
-      if(section==="Daily work"||section==="Help")return link(keys[0],group.title,group.icon);
+      if(section==="Daily work"||section==="Help"||section==="Account")return link(keys[0],group.title,group.icon);
       const open=terms.length>0||keys.includes(active);
       return `<details class="nav-group" ${open?"open":""}><summary><span class="nav-icon">${smartIcon(group.icon)}</span><span>${esc(group.title)}</span></summary><div class="nav-children">${keys.map(k=>link(k,definitions[k]?.title||"Performance & reports")).join("")}</div></details>`;
     }).join("");
@@ -431,7 +437,7 @@ function render() {
         ? "Performance & reports"
         : def.title;
   document.querySelector("#app").innerHTML =
-    `<div class="shell"><button class="skip-link" id="skip-content" type="button">Skip to main content</button><aside class="sidebar" id="workspace-sidebar"><div class="sidebar-heading sidebar-brand sidebar-logo"><a class="brand" href="#overview" aria-label="Fisheries 360 overview"><span class="brand-icon">${smartIcon("fish")}</span><span>Fisheries<b>360</b></span></a><button id="toggle-nav" class="nav-toggle" type="button" aria-label="Toggle workspace navigation" aria-controls="workspace-navigation" aria-expanded="false">${uiIcon("menu")}</button></div><div class="sidebar-live"><strong>${data.demo ? "DEMO WORKSPACE" : "FARM WORKSPACE"}</strong><span>${num(list("ponds").length)} ponds</span></div><nav class="sidebar-menu" id="workspace-navigation" aria-label="Workspace navigation"><div class="menu-filter"><i class="ti ti-search" aria-hidden="true"></i><input id="menu-search" type="search" aria-label="Find a workspace page" aria-controls="menu-results" placeholder="Find a page…" autocomplete="off"></div><div id="menu-results">${nav()}</div></nav><div class="sidebar-bottom"><span class="connection">${esc(data.access?.role || user.role)} · INR (₹)</span></div></aside><div class="workspace page-wrapper"><header class="header"><div class="breadcrumb"><a href="#overview" aria-label="Farm overview"><i class="ti ti-smart-home" aria-hidden="true"></i></a><span aria-hidden="true">/</span>${esc(navigationIndex.get(k)?.section === "Daily work" ? "Daily work" : navigationIndex.get(k)?.title || def?.group || "Workspace")}<span aria-hidden="true"> / </span><strong>${esc(title)}</strong></div><div class="header-right"><label class="farm-picker"><span>FARM</span><select id="farm-select" aria-label="Select farm">${farms.map((f) => `<option value="${f.id}" ${f.id === selectedFarm ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label><div class="profile"><span class="avatar">${esc(user.name.slice(0, 2).toUpperCase())}</span><span class="profile-name">${esc(user.name)}<small>${esc(data.access?.role || user.role)}</small></span></div><button id="theme-toggle" class="text-button">Dark mode</button><button id="logout" class="text-button">Sign out</button></div></header><button id="field-sync" hidden></button><main id="workspace-content" class="${k==="overview"?"farm-home":"module-page"}" tabindex="-1">${data.demo ? '<div class="demo-notice" role="status"><strong>DEMONSTRATION WORKSPACE</strong><span>Sample records and simulated readings. Live forecasts are labelled.</span></div>' : ""}<div class="page-head page-header"><div>${k==="overview"?"":`<div class="module-context">${uiIcon(navigationIndex.get(k)?.icon||"grid")}${esc(navigationIndex.get(k)?.section||def?.group||"Workspace")} <span aria-hidden="true">/</span> ${esc(farm?.name)}</div>`}<h1>${esc(title)}</h1><p class="subtitle">${def?.description || (k==="reports" ? "Review income, expenses, balances and production for the selected farm." : "Review pond conditions, growth and harvest plans.")}</p></div><div class="actions">${k==="overview" && canReadModule("harvestPlanner") ? '<a class="btn harvest-shortcut" href="#harvestPlanner"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Harvest planner</a>' : ""}${def && !def.control && canReadModule(k) && canExport(k) ? `<button class="btn" id="export">${uiIcon("download")}Export CSV</button>` : `<button class="btn" id="refresh">${uiIcon("refresh")}Refresh</button>`}${def?.fields && canReadModule(k) && canWrite(k) ? `<button class="primary btn" id="add">${uiIcon("plus")}Add record</button>` : ""}${k === "reports" && canBackupFarm() ? `<button id="backup">${uiIcon("download")}Farm backup</button>` : ""}</div></div>${pondDeck(k)}${!canReadModule(k) ? '<section class="panel"><h2>Access restricted</h2></section>' : def?.control ? enterpriseContent(k) : k === "overview" ? dashboard() : k === "reports" ? reports() : register(k)}<div class="footer-note"><span>Fisheries 360 · ${esc(farm?.name)} · INR</span><span>Local workspace · Data sources labelled</span></div></main></div>${fieldDock(k)}</div>`;
+    `<div class="shell"><button class="skip-link" id="skip-content" type="button">Skip to main content</button><aside class="sidebar" id="workspace-sidebar"><div class="sidebar-heading sidebar-brand sidebar-logo"><a class="brand" href="#overview" aria-label="Fisheries 360 overview"><span class="brand-icon">${smartIcon("fish")}</span><span>Fisheries<b>360</b></span></a><button id="toggle-nav" class="nav-toggle" type="button" aria-label="Toggle workspace navigation" aria-controls="workspace-navigation" aria-expanded="false">${uiIcon("menu")}</button></div><div class="sidebar-live"><strong>${data.demo ? "DEMO WORKSPACE" : "FARM WORKSPACE"}</strong><span>${num(list("ponds").length)} ponds</span></div><nav class="sidebar-menu" id="workspace-navigation" aria-label="Workspace navigation"><div class="menu-filter"><i class="ti ti-search" aria-hidden="true"></i><input id="menu-search" type="search" aria-label="Find a workspace page" aria-controls="menu-results" placeholder="Find a page…" autocomplete="off"></div><div id="menu-results">${nav()}</div></nav><div class="sidebar-bottom"><span class="connection">${esc(data.access?.role || user.role)} · INR (₹)</span></div></aside><div class="workspace page-wrapper"><header class="header"><div class="breadcrumb"><a href="#overview" aria-label="Farm overview"><i class="ti ti-smart-home" aria-hidden="true"></i></a><span aria-hidden="true">/</span>${esc(navigationIndex.get(k)?.section === "Daily work" ? "Daily work" : navigationIndex.get(k)?.title || def?.group || "Workspace")}<span aria-hidden="true"> / </span><strong>${esc(title)}</strong></div><div class="header-right"><label class="farm-picker"><span>FARM</span><select id="farm-select" aria-label="Select farm">${farms.map((f) => `<option value="${f.id}" ${f.id === selectedFarm ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>${accountMenu()}<button id="logout" class="text-button">Sign out</button></div></header><button id="field-sync" hidden></button><main id="workspace-content" class="${k==="overview"?"farm-home":"module-page"}" tabindex="-1">${data.demo ? '<div class="demo-notice" role="status"><strong>DEMONSTRATION WORKSPACE</strong><span>Sample records and simulated readings. Live forecasts are labelled.</span></div>' : ""}<div class="page-head page-header"><div>${k==="overview"?"":`<div class="module-context">${uiIcon(navigationIndex.get(k)?.icon||"grid")}${esc(navigationIndex.get(k)?.section||def?.group||"Workspace")} <span aria-hidden="true">/</span> ${esc(farm?.name)}</div>`}<h1>${esc(title)}</h1><p class="subtitle">${def?.description || (k==="reports" ? "Review income, expenses, balances and production for the selected farm." : "Review pond conditions, growth and harvest plans.")}</p></div><div class="actions">${k==="overview" && canReadModule("harvestPlanner") ? '<a class="btn harvest-shortcut" href="#harvestPlanner"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Harvest planner</a>' : ""}${def && !def.control && canReadModule(k) && canExport(k) ? `<button class="btn" id="export">${uiIcon("download")}Export CSV</button>` : `<button class="btn" id="refresh">${uiIcon("refresh")}Refresh</button>`}${def?.fields && canReadModule(k) && canWrite(k) ? `<button class="primary btn" id="add">${uiIcon("plus")}Add record</button>` : ""}${k === "reports" && canBackupFarm() ? `<button id="backup">${uiIcon("download")}Farm backup</button>` : ""}</div></div>${pondDeck(k)}${!canReadModule(k) ? '<section class="panel"><h2>Access restricted</h2></section>' : def?.control ? enterpriseContent(k) : k === "overview" ? dashboard() : k === "reports" ? reports() : register(k)}<div class="footer-note"><span>Fisheries 360 · ${esc(farm?.name)} · INR</span><span>Local workspace · Data sources labelled</span></div></main></div>${fieldDock(k)}</div>`;
   // Contextual shortcuts must follow the same farm permissions as the sidebar.
   document.querySelectorAll('main a[href^="#"]').forEach(link => {
     if (link.hash && !canReadModule(link.hash.slice(1))) link.remove();
@@ -514,6 +520,7 @@ function render() {
     });
   updateResults();
   bindEnterprise();
+  bindAccounts(k);
   bindCommerce();
   bindManagement();
   bindFinance();
@@ -585,7 +592,7 @@ function openForm(k, id = null) {
         if (f.type === "farms")
           return (
             label +
-            `<select id="f-${f.key}" name="${f.key}" multiple required>${farms.map((r) => `<option value="${r.id}" ${r.id === selectedFarm ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select><small>Ctrl / Command-click to select multiple farms.</small>`
+            `<select id="f-${f.key}" name="${f.key}" multiple required>${farms.map((r) => `<option value="${r.id}" ${r.id === selectedFarm ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select><small>Choose one or more farms. On desktop, hold Ctrl or Command to select several.</small>`
           );
         if (f.type === "relation") {
           const rows = selectable(f.source, k);
@@ -620,6 +627,7 @@ function openForm(k, id = null) {
     ].includes(k)
       ? '<p class="form-note">Financial entries are saved as drafts and require independent approval before posting. Operational consumption is posted immediately. Check quantities and dates before saving.</p>'
       : "");
+  if(k==="users"&&!editing)document.querySelector("#f-role").value="viewer";
   if (editing) {
     for (const f of def.fields) {
       const input = document.querySelector("#f-" + f.key);
@@ -655,7 +663,7 @@ async function submitRecord(e) {
   const form = e.target,
     record = Object.fromEntries(new FormData(form));
   for (const key in record)
-    if (typeof record[key] === "string") record[key] = record[key].trim();
+    if (key !== "password" && typeof record[key] === "string") record[key] = record[key].trim();
   for (const f of definitions[formPage].fields) {
     if (["number", "integer"].includes(f.type))
       record[f.key] = f.optional && record[f.key] === "" ? null : Number(record[f.key]);
@@ -932,7 +940,7 @@ async function refresh({ silent = false } = {}) {
       await loadWorkspace();
       return;
     }
-    if (user.role === "admin" && ["memberships", "users"].includes(current()))
+    if (user.role === "admin" && ["memberships", "users", "accountManagement"].includes(current()))
       users = await api("/api/users");
     data = await api("/api/state");
     if (current() === "portfolio") portfolioRows = await api("/api/portfolio");
@@ -956,6 +964,7 @@ window.addEventListener("hashchange", () => {
   fromDate = "";
   toDate = "";
   pageNumber = 1;
+  if (location.hash.startsWith("#join="))return location.reload();
   if (current() === "portfolio" && user) refresh({silent:true});
   else render();
 });

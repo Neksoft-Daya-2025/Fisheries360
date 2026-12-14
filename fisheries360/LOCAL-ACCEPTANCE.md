@@ -2,7 +2,9 @@
 
 Run `python tests/role_workflows.py --mobile` with Chrome, Python Playwright, requests and the Rust dependencies installed. This creates a disposable server on port 13600. The mobile suite uses Chrome touch emulation at 390 × 844 and checks the role dialog at 320 × 680 and 667 × 375 as well. Omit the flag for desktop.
 
-The mobile run covered 107 administrator routes, 102 manager routes, 40 operator routes, 39 viewer routes, 89 accountant routes, 102 each for approver and auditor, and 23 custom specialist routes. The suite checked 2,063 register permissions. It also exercised the demo viewer login, quick water entry dialog, alerts, expense approvals and reversal, leave review, bank reconciliation, simulation, role reset and session revocation. Procurement, stock, sales, payroll and telemetry chains use the HTTP API. This is workflow coverage, not every possible input combination.
+The account release covered 109 administrator routes, 103 manager routes, 41 operator routes, 40 viewer routes, 90 accountant routes, 103 each for approver and auditor, and 24 custom specialist routes. The suite checked 2,063 register permissions. It also exercised the demo viewer login, quick water entry dialog, alerts, expense approvals and reversal, leave review, bank reconciliation, simulation, role reset and session revocation. Procurement, stock, sales, payroll and telemetry chains use the HTTP API. This is workflow coverage, not every possible input combination.
+
+Run `python tests/role_workflows.py --mobile --accounts` for the separate account suite. It checks user creation, editing, disabling, reactivation, password reset, invitation cancellation and expiry, one-time redemption, profile photo upload and removal, preferences, login history, MFA enrollment and recovery, session revocation and global logout. It checks admin layout at 320, 390, 768 and 1366 pixels. No real messages are sent. Invitations are private links that the administrator shares manually.
 
 ## Demo viewer provisioning
 

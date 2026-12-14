@@ -70,7 +70,7 @@ pub fn schema(conn: &Connection) -> ApiResult<()> {
     }
     Ok(())
 }
-fn hash_password(v: &Value) -> ApiResult<String> {
+pub(crate) fn hash_password(v: &Value) -> ApiResult<String> {
     let password = v["password"].as_str().unwrap_or("");
     if password.len() < 12 || password.len() > 128 {
         return Err(invalid("Use a password of 12–128 characters."));
@@ -229,6 +229,19 @@ pub fn update(conn: &mut Connection, current: &User, target: i64, v: &Value) -> 
         .map_err(internal)?;
     if !exists {
         return Err(invalid("User not found."));
+    }
+    if let Some(password) = v["resetPassword"].as_str() {
+        if target == current.id {
+            return Err(invalid("Use My account to change your password."));
+        }
+        let hash = hash_password(&json!({"password":password}))?;
+        if tx.execute("UPDATE users SET password_hash=?1 WHERE id=?2 AND disabled=0",
+            params![hash,target]).map_err(internal)? != 1 {
+            return Err(invalid("Choose an active account."));
+        }
+        tx.execute("DELETE FROM sessions WHERE user_id=?1", [target]).map_err(internal)?;
+        tx.commit().map_err(internal)?;
+        return Ok(current.clone());
     }
     if let Some(disabled) = v["disabled"].as_bool() {
         if target == current.id {

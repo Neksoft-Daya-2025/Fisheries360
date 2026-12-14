@@ -141,7 +141,7 @@ fn enabled(c: &Connection, uid: i64) -> ApiResult<bool> {
     .map_err(internal)
     .map(|b| b.unwrap_or(false))
 }
-fn attempts(c: &Connection, uid: i64) -> ApiResult<()> {
+pub(crate) fn attempts(c: &Connection, uid: i64) -> ApiResult<()> {
     let until: Option<i64> = c
         .query_row(
             "SELECT locked_until FROM mfa_attempts WHERE user_id=?1",
@@ -159,7 +159,7 @@ fn attempts(c: &Connection, uid: i64) -> ApiResult<()> {
         Ok(())
     }
 }
-fn failed(c: &Connection, u: &auth::User) -> ApiResult<()> {
+pub(crate) fn failed(c: &Connection, u: &auth::User) -> ApiResult<()> {
     c.execute("INSERT INTO mfa_attempts(user_id,attempts,locked_until)VALUES(?1,1,0)ON CONFLICT(user_id)DO UPDATE SET attempts=CASE WHEN locked_until>0 AND locked_until<=?2 THEN 1 ELSE attempts+1 END,locked_until=CASE WHEN locked_until>0 AND locked_until<=?2 THEN 0 WHEN attempts>=4 THEN ?2+300 ELSE 0 END",params![u.id,auth::epoch()]).map_err(internal)?;
     enterprise::event(
         c,
@@ -170,7 +170,7 @@ fn failed(c: &Connection, u: &auth::User) -> ApiResult<()> {
         json!({}),
     )
 }
-fn password(c: &Connection, u: &auth::User, input: &str) -> ApiResult<bool> {
+pub(crate) fn password(c: &Connection, u: &auth::User, input: &str) -> ApiResult<bool> {
     if input.len() > 128 {
         return Ok(false);
     }

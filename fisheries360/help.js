@@ -61,6 +61,9 @@ const teamGuide = {
     ["Payroll and payslip", "A payroll run calculates pay for a period. A payslip shows an employee's earnings, deductions and net pay.", "Review attendance and the pay period before submitting payroll for approval.", "payrollRuns"]
   ],
   "Access & approvals": [
+    ["My account", "Open your avatar beside the farm selector. You can save your photo, contact details, account language, theme and in-app notifications.", "Expand a farm to review your permissions. Changing your password signs you out on every device.", "myAccount"],
+    ["Account management", "Administrators manage team access and sign-in activity here. Set up your authenticator before changing access.", "Invite a member, choose one farm and role, then share the private link. It works once within 48 hours. Cancel unused invitations here.", "accountManagement"],
+    ["Sessions and devices", "A session is a signed-in browser. Device labels come from the browser and may be missing for older sessions.", "Sign out on all devices from My account, or verify MFA to revoke an individual session.", "myAccount"],
     ["Roles and permissions (RBAC)", "Role-based access control determines which actions you can take on each farm.", "A missing action may require a different role. Ask your administrator to check your farm assignment and permissions.", "memberships"],
     ["Maker and checker", "The maker prepares a document. An independent reviewer checks and approves it.", "Save a draft, submit it for review and ask another authorised person to review it. A saved draft has not been posted.", "documents"],
     ["Posting and reversal", "Posting applies an approved transaction. A reversal records a correcting entry while keeping the original history.", "Identify the original transaction and the reason for correction before requesting a reversal.", "reversals"],
@@ -71,6 +74,10 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-14",title:"Accounts and access",items:[
+    ["My account","Use the profile menu to update preferences, review farm access and manage sign-in security.","myAccount"],
+    ["Account management","Admins can invite users, reset passwords and revoke sessions. Farm role changes preview the affected user and farm before saving.","accountManagement"]
+  ]},
   {date:"2026-12-14",title:"Team guide and record details",items:[
     ["Documentation","Search for terms such as DO, FCR or GRN. Each entry includes a practical example and a shortcut when your role allows it.","documentation"],
     ["Water quality records","Choose View to see parameters, readings and units together. Expand Record details and IDs for the original timestamps and references.","readings"],
