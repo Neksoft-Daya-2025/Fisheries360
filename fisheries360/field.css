@@ -220,19 +220,41 @@
   .record-grid thead{position:static}
 }
 
-/* Keep the close button outside the single scrolling area on phones. */
+/* Let controls wrap independently of long option names and native date widths. */
 @media screen and (max-width:800px){
-  #record-dialog:has(.water-record){overflow:hidden;overscroll-behavior:contain}
-  #record-dialog:has(.water-record) #record-form{
+  .shell .panel :is(.actions,.toolbar)>label:has(select,input[type=date]){
+    flex:1 1 200px;min-width:0;max-width:100%;
+    display:grid;grid-template-columns:minmax(0,1fr);gap:6px;
+  }
+  .shell .panel :is(.actions,.toolbar)>label :is(select,input[type=date]){
+    width:100%;min-width:0;max-width:100%;
+  }
+  .shell .register-tools .date-filters label{flex:1 1 164px}
+  html:has(dialog[open]){overflow:hidden}
+  #field-sheet,#record-dialog{overscroll-behavior:contain;overflow-wrap:anywhere}
+  #field-sheet{padding-top:0;scroll-padding-top:80px}
+  #field-sheet .section-head{
+    position:sticky;top:0;z-index:2;background:var(--surface);
+    padding-block:4px;margin-bottom:8px;border-bottom:1px solid var(--line);
+  }
+  #field-sheet .section-head button,#close-dialog{flex:none;min-width:44px;min-height:44px}
+  #record-dialog :is(fieldset,label,#dialog-title){min-width:0}
+  #record-dialog #fields input[type=file]{padding-inline:4px}
+  #record-dialog :is(#submit-record,#fields button){max-width:100%;white-space:normal}
+}
+/* Keep the close button outside the single scrolling area for record details. */
+@media screen and (max-width:800px){
+  #record-dialog:has(.water-record,.record-grid){overflow:hidden}
+  #record-dialog:has(.water-record,.record-grid) #record-form{
     display:flex;flex-direction:column;
     max-height:calc(92dvh - 18px - env(safe-area-inset-bottom));
   }
-  #record-dialog:has(.water-record) .section-head{flex:none;padding:10px 16px;margin:0}
-  #record-dialog:has(.water-record) #fields{
+  #record-dialog:has(.water-record,.record-grid) .section-head{flex:none;padding:10px 16px;margin:0}
+  #record-dialog:has(.water-record,.record-grid) #fields{
     overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-top:0;
     scroll-padding-block:44px 16px;
   }
-  #record-dialog .water-record :is(.water-record-scroll,.record-grid){
+  #record-dialog :is(.water-record-scroll,.record-grid){
     overflow:visible;max-height:none;
   }
   .water-record-scroll thead th{top:0;z-index:2}
@@ -246,8 +268,13 @@
 }
 @media screen and (max-width:399px){
   .module-page .register-tools .date-filters label{flex-basis:100%}
-  .water-record .record-grid tbody tr{grid-template-columns:minmax(0,1fr)}
-  .water-record .record-grid thead{display:none}
-  .water-record .record-grid tbody th{border:0;padding-bottom:4px}
-  .water-record .record-grid tbody td{padding-top:5px;justify-content:flex-start}
+  #record-dialog .record-grid tbody tr{grid-template-columns:minmax(0,1fr)}
+  #record-dialog .record-grid thead{display:none}
+  #record-dialog .record-grid tbody th{border:0;padding-bottom:4px}
+  #record-dialog .record-grid tbody td{padding-top:5px;justify-content:flex-start}
+}
+@media screen and (max-width:800px) and (max-height:480px){
+  #record-dialog,#field-sheet{max-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+  #record-dialog .section-head,#record-dialog .dialog-actions{padding:5px 14px}
+  #record-dialog:has(.water-record,.record-grid) #record-form{max-height:calc(100dvh - 2px - env(safe-area-inset-bottom))}
 }
