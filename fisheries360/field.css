@@ -114,6 +114,11 @@
 .pond-rail{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 
 /* Read-only register details. Keep edit and creation dialogs at their usual size. */
+#grant-preview{
+  margin:16px 0 4px;padding:12px 14px;border-left:3px solid var(--accent);
+  background:var(--surface-subtle);color:var(--text);border-radius:6px;
+  font-size:14px;line-height:1.5;overflow-wrap:anywhere;
+}
 #record-dialog:has(.record-grid) #fields{padding:10px clamp(12px,2vw,24px) 20px}
 #record-dialog .record-grid{
   --pair:minmax(0,42fr) minmax(0,58fr);

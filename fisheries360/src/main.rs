@@ -441,6 +441,19 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         std::fs::create_dir_all(parent)?
     }
     initialize(&db).map_err(|e| std::io::Error::other(e.1))?;
+    if std::env::args().nth(1).as_deref() == Some("--seed-demo-viewer") {
+        use std::io::IsTerminal;
+        if std::io::stdin().is_terminal() {
+            return Err("Supply a unique demo password through protected standard input.".into());
+        }
+        let mut password = String::new();
+        std::io::stdin().read_line(&mut password)?;
+        let mut c = connection(&db).map_err(|e| std::io::Error::other(e.1))?;
+        demo::seed_viewer(&mut c, password.trim_end_matches(['\r','\n']))
+            .map_err(|e| std::io::Error::other(e.1))?;
+        println!("Created demo.viewer for the Lakeview demo only.");
+        return Ok(());
+    }
     if std::env::args().any(|a| a == "--seed-demo") {
         let mut c = connection(&db).map_err(|e| std::io::Error::other(e.1))?;
         let backup = db.with_file_name(format!(

@@ -404,9 +404,9 @@ function openRoleEditor(name) {
   );
 }
 function assignRoleDialog() {
-  const eligible = users.filter((u) => u.role !== "admin" && !u.disabled);
+  const eligible = users.filter((u) => u.role !== "admin" && !u.disabled && u.farms?.length);
   if (!eligible.length) {
-    toast("Create a non-administrator user first.");
+    toast("An active non-administrator with farm access is required.");
     return;
   }
   openControlDialog(
@@ -423,14 +423,30 @@ function assignRoleDialog() {
   );
   const farmSelect = document.querySelector("#grant-farm");
   const roleSelect = document.querySelector("#grant-role");
+  const preview = document.createElement("p");
+  preview.id = "grant-preview";
+  preview.setAttribute("role", "status");
+  roleSelect.after(preview);
+  const saveRole = document.querySelector("#submit-record");
+  saveRole.textContent = "Save farm role";
   const selectedUser = () => eligible.find(
       (u) => u.id === Number(document.querySelector("#grant-user").value),
     );
+  const previewRole = () => {
+    const u = selectedUser();
+    const farm = farmSelect.selectedOptions[0]?.textContent;
+    const role = roleSelect.value === ":default" ? u.role : roleSelect.value;
+    saveRole.disabled = !farm || !role;
+    preview.textContent = saveRole.disabled
+      ? "Choose a farm and role."
+      : `After saving, ${u.name} will have the ${role} role at ${farm}. Other farms stay unchanged.`;
+  };
   const showRole = () => {
     const u = selectedUser();
     const grant = memberships.find(m => m.userId === u.id && m.farmId === Number(farmSelect.value));
     roleSelect.options[0].textContent = "Account default (" + u.role + ")";
     roleSelect.value = grant?.role || ":default";
+    previewRole();
   };
   const update = () => {
     const u = selectedUser();
@@ -444,6 +460,7 @@ function assignRoleDialog() {
     showRole();
   };
   farmSelect.onchange = showRole;
+  roleSelect.onchange = previewRole;
   document.querySelector("#grant-user").onchange = update;
   update();
 }

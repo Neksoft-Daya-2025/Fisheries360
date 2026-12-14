@@ -3,6 +3,24 @@ use crate::*;
 use chrono::{Datelike, NaiveDate};
 const MAKER: &str = "[DEMO] Dataset generator";
 const CHECKER: &str = "[DEMO] Simulated reviewer";
+const LAKEVIEW: &str = "Bhopal Lakeview Aquafarm · DEMO";
+
+// Explicit operator action only. Never add usable logins during regular demo imports.
+pub fn seed_viewer(c: &mut Connection, password: &str) -> ApiResult<()> {
+    let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(internal)?;
+    let farm: i64 = tx.query_row(
+        "SELECT f.id FROM farms f JOIN demo_seed_farms d ON d.farm_id=f.id WHERE f.name=?1",
+        [LAKEVIEW], |row| row.get(0),
+    ).optional().map_err(internal)?.ok_or_else(|| invalid("Seed the Lakeview demo first."))?;
+    let user = auth::create(&tx, &json!({
+        "name":"demo.viewer", "password":password, "farms":[farm], "role":"viewer"
+    }), false)?;
+    let maker = actor(&tx, MAKER, "manager")?;
+    enterprise::event(&tx, &maker, Some(farm), "user.created", &user.id.to_string(),
+        json!({"source":"demo-viewer-cli","role":"viewer","farms":[farm]}))?;
+    tx.commit().map_err(internal)
+}
 pub fn schema(c: &Connection) -> ApiResult<()> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS demo_seed_farms(farm_id INTEGER PRIMARY KEY REFERENCES farms(id),version INTEGER NOT NULL,seeded_at TEXT NOT NULL,scenario_date TEXT NOT NULL);").map_err(internal)
 }
@@ -106,7 +124,7 @@ pub fn seed(c: &mut Connection, day: NaiveDate) -> ApiResult<Value> {
     let checker = actor(&tx, CHECKER, "approver")?;
     let mut report = vec![];
     for (index, name) in [
-        "Bhopal Lakeview Aquafarm · DEMO",
+        LAKEVIEW,
         "Bhopal Nursery & Hatchery · DEMO",
     ]
     .iter()

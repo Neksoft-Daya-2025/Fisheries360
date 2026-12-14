@@ -1,4 +1,14 @@
-# Local role acceptance — December 14, 2026
+# Mobile role acceptance — December 14, 2026
+
+Run `python tests/role_workflows.py --mobile` with Chrome, Python Playwright, requests and the Rust dependencies installed. This creates a disposable server on port 13600. The mobile suite uses Chrome touch emulation at 390 × 844 and checks the role dialog at 320 × 680 and 667 × 375 as well. Omit the flag for desktop.
+
+The mobile run covered 107 administrator routes, 102 manager routes, 40 operator routes, 39 viewer routes, 89 accountant routes, 102 each for approver and auditor, and 23 custom specialist routes. The suite checked 2,063 register permissions. It also exercised the demo viewer login, quick water entry dialog, alerts, expense approvals and reversal, leave review, bank reconciliation, simulation, role reset and session revocation. Procurement, stock, sales, payroll and telemetry chains use the HTTP API. This is workflow coverage, not every possible input combination.
+
+## Demo viewer provisioning
+
+The ordinary `--seed-demo` import creates no usable logins. After the Lakeview demonstration farm has been seeded, a server operator can run `fisheries360 --seed-demo-viewer` with the existing service database and a unique password supplied over protected standard input. Keep passwords out of shell arguments, source control and logs. This is a one-time operation. It creates only `demo.viewer` with the Viewer role at the seeded Lakeview farm, records a security event and refuses an existing username. Use Users & permissions to disable the account when the demo ends. Administration through the app requires MFA.
+
+## Earlier desktop role acceptance — December 14, 2026
 
 The Chrome and HTTP checks used a temporary SQLite database, generated logins and MFA enrollment with a separate key. The existing local database was kept out of the write tests. The test executable uses port 13600. The normal local app uses port 3600.
 

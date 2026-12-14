@@ -2,7 +2,7 @@
 Builds an isolated copy for a test-only loopback port. No existing database or credentials are used.
 """
 
-import shutil, socket
+import shutil, socket, sys
 import tempfile, subprocess, requests, time, os, secrets, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,6 +10,7 @@ from playwright.sync_api import sync_playwright
 base = "http://127.0.0.1:13600"
 pwd = secrets.token_hex(14)
 sessions = {}
+mobile = "--mobile" in sys.argv
 
 
 def api(role, path, body=None, status=200, farm=1, method=None):
@@ -325,9 +326,10 @@ def run(server, exe, directory, environment):
         pages = {}
         problems = []
         for role, s in sessions.items():
-            page = b.new_page()
+            page = b.new_page(**(dict(viewport={"width": 390, "height": 844},
+                                      is_mobile=True, has_touch=True) if mobile else {}))
             pages[role] = page
-            page.set_default_timeout(4500)
+            page.set_default_timeout(10000)
             page.context.add_cookies(
                 [dict(name=k, value=v, url=base) for k, v in s.cookies.items()]
             )
@@ -340,7 +342,7 @@ def run(server, exe, directory, environment):
             )
             page.goto(base)
             try:
-                page.wait_for_selector(".sidebar-item")
+                page.wait_for_selector(".sidebar-item", state="attached")
             except:
                 print(role, page.inner_text("body")[:200], problems)
                 raise
@@ -354,9 +356,17 @@ def run(server, exe, directory, environment):
    for(let k of keys){
     try{
      history.replaceState(null,'','#'+k);render();
+     if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1)errors.push(k+' overflow');
      if(!document.querySelector('.sidebar-item.active')||document.body.innerText.includes('Access restricted'))errors.push(k);
      for(let a of document.querySelectorAll('main a[href^="#"]'))if(!keys.includes(a.hash.slice(1))&&a.hash) (links[k]??=[]).push(a.hash);
-     if(document.querySelector('#add')){document.querySelector('#add').click();if(!document.querySelector('dialog[open]')) errors.push(k+' form');else forms.push(k);document.querySelector('dialog[open]')?.close()}
+     if(document.querySelector('#add')){
+       document.querySelector('#add').click();
+       const dialog=document.querySelector('dialog[open]');
+       if(!dialog)errors.push(k+' form');
+       else if(dialog.scrollWidth>dialog.clientWidth+1)errors.push(k+' dialog overflow');
+       else forms.push(k);
+       dialog?.close();
+     }
      if(definitions[k]?.control||k==='overview')buttons[k]=[...new Set([...document.querySelectorAll('main button')].map(n=>n.innerText.trim()))].slice(0,15);
     }catch(e){errors.push([k,e.message])}
    }
@@ -365,7 +375,7 @@ def run(server, exe, directory, environment):
                 keys,
             )
             Path("data/qa/" + role + ".json").write_text(json.dumps(audit))
-            assert not audit["errors"] and not audit["links"], audit
+            assert not audit["errors"] and not audit["links"], (audit["errors"],audit["links"])
             print(
                 "forms",
                 len(audit["forms"]),
@@ -472,6 +482,12 @@ def flows(pages, exe, directory, environment):
     save(p)
     assert "QA inspect aerator" in visit("viewer", "tasks").inner_text("main")
     print("Operator to viewer passed")
+    if mobile:
+        p.tap("#field-add")
+        p.tap('#field-sheet [data-kind="readings"]')
+        p.wait_for_selector("#record-dialog[open] #f-pondId")
+        p.tap("#close-dialog")
+        assert not pages["viewer"].locator("#field-add").count()
     p = visit("manager", "myWorkspace")
     p.fill("#own-leave-form [name=start]", "2026-12-20")
     p.fill("#own-leave-form [name=end]", "2026-12-21")
@@ -636,6 +652,14 @@ def flows(pages, exe, directory, environment):
         print(role, checks)
     print("RBAC checks", checks)
     # Seed only the disposable server, never the normal local database.
+    viewer_password = secrets.token_urlsafe(24)
+    def seed_viewer():
+        return subprocess.run(
+            [exe, "--seed-demo-viewer"], cwd=directory, env=environment,
+            input=viewer_password, text=True, capture_output=True, timeout=30,
+        )
+
+    assert seed_viewer().returncode != 0
     subprocess.run(
         [exe, "--seed-demo"],
         cwd=directory,
@@ -645,6 +669,38 @@ def flows(pages, exe, directory, environment):
         stderr=subprocess.PIPE,
     )
     demo = next(f["id"] for f in api("admin", "farms") if f.get("demo"))
+    seeded = seed_viewer()
+    assert seeded.returncode == 0, seeded.stderr
+    assert seed_viewer().returncode != 0
+    viewer = api("lakeview", "login", dict(name="demo.viewer", password=viewer_password))["user"]
+    assert viewer["role"] == "viewer" and viewer["farms"] == [demo]
+    api("lakeview", "state", farm=demo)
+    api("lakeview", "state", farm=1, status=403)
+    api("lakeview", "users", farm=demo, status=403)
+    api("lakeview", "memberships", {}, farm=demo, status=428)
+    api("lakeview", "records/readings", {}, farm=demo, status=403)
+    api("lakeview", "logout", {})
+    sessions.pop("lakeview").close()
+    if mobile:
+        phone = pages["admin"].context.browser.new_page(
+            viewport={"width":320, "height":680}, is_mobile=True, has_touch=True
+        )
+        phone.set_default_timeout(12000)
+        phone.goto(base)
+        phone.fill("#username", "demo.viewer")
+        phone.fill("#password", viewer_password)
+        phone.tap("#auth-form button")
+        phone.wait_for_selector("#field-alerts")
+        assert phone.input_value("#farm-select") == str(demo)
+        assert phone.locator("#farm-select option").count() == 1
+        assert not phone.locator('#field-add, a[href="#users"], a[href="#memberships"]').count()
+        phone.tap("#field-alerts")
+        phone.wait_for_selector("#field-sheet[open]")
+        phone.tap("#field-sheet button")
+        phone.tap("#logout")
+        phone.wait_for_selector("#auth-form")
+        phone.close()
+    print("Demo viewer creation, duplicate protection and farm scope passed")
     for role in sessions:
         if role != "admin":
             who = api(role, "session")["user"]
@@ -733,10 +789,24 @@ def flows(pages, exe, directory, environment):
     uid = api("specialist", "session")["user"]["id"]
     p = visit("admin", "memberships")
     p.click("#assign-role")
+    p.select_option("#grant-user", str(viewer["id"]))
+    assert p.locator("#grant-farm option").count() == 1
+    assert p.input_value("#grant-farm") == str(demo)
+    assert "Lakeview" in p.inner_text("#grant-preview")
+    assert "viewer role" in p.inner_text("#grant-preview")
+    if mobile:
+        for width, height in [(320, 680), (667, 375), (390, 844)]:
+            p.set_viewport_size(dict(width=width, height=height))
+            assert p.locator("#record-dialog").evaluate(
+                "d => d.open && d.scrollWidth <= d.clientWidth + 1 && d.offsetHeight <= innerHeight"
+            )
+            p.locator("#submit-record").click(trial=True)
+            p.locator("#close-dialog").click(trial=True)
     p.select_option("#grant-user", str(uid))
     p.select_option("#grant-farm", "1")
     assert p.input_value("#grant-role") == "water-specialist"
     p.select_option("#grant-role", ":default")
+    assert "manager role" in p.inner_text("#grant-preview")
     save(p)
     assert api("specialist", "state")["access"]["role"] == "manager"
     p = pages["specialist"]
@@ -773,11 +843,15 @@ def main():
     Path("data/qa").mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
-        for folder in ("src", "assets"):
+        for folder in ("src", "assets", "website"):
             shutil.copytree(root / folder, tmp / folder)
         for f in [
             *root.glob("*.js"),
             root / "styles.css",
+            root / "field.css",
+            root / "app.webmanifest",
+            root / "icon-192.png",
+            root / "icon-512.png",
             root / "index.html",
             root / "seed.json",
             root / "Cargo.lock",
