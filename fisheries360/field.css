@@ -219,3 +219,35 @@
   #record-dialog .record-grid{max-height:none;overflow:visible}
   .record-grid thead{position:static}
 }
+
+/* Keep the close button outside the single scrolling area on phones. */
+@media screen and (max-width:800px){
+  #record-dialog:has(.water-record){overflow:hidden;overscroll-behavior:contain}
+  #record-dialog:has(.water-record) #record-form{
+    display:flex;flex-direction:column;
+    max-height:calc(92dvh - 18px - env(safe-area-inset-bottom));
+  }
+  #record-dialog:has(.water-record) .section-head{flex:none;padding:10px 16px;margin:0}
+  #record-dialog:has(.water-record) #fields{
+    overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-top:0;
+    scroll-padding-block:44px 16px;
+  }
+  #record-dialog .water-record :is(.water-record-scroll,.record-grid){
+    overflow:visible;max-height:none;
+  }
+  .water-record-scroll thead th{top:0;z-index:2}
+  .water-record-scroll thead th:first-child{border-top-left-radius:8px}
+  .water-record-scroll thead th:last-child{border-top-right-radius:8px}
+  .water-record-meta{padding-top:14px;gap:4px 12px;margin-bottom:10px}
+  .water-record summary{min-height:48px}
+  .team-help .help-tools{gap:10px}
+  .team-help .help-link,.team-help .help-item summary{min-height:44px}
+  .team-help .help-item{overflow-wrap:anywhere}
+}
+@media screen and (max-width:399px){
+  .module-page .register-tools .date-filters label{flex-basis:100%}
+  .water-record .record-grid tbody tr{grid-template-columns:minmax(0,1fr)}
+  .water-record .record-grid thead{display:none}
+  .water-record .record-grid tbody th{border:0;padding-bottom:4px}
+  .water-record .record-grid tbody td{padding-top:5px;justify-content:flex-start}
+}

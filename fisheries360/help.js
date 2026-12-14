@@ -110,7 +110,7 @@ function teamHelpContent(page){
   return `<div class="team-help">
     <div class="panel help-tools">
       <label>Search ${guide?"the guide":"changes"}
-        <input id="help-query" type="search" placeholder="${guide?"Try oxygen, FCR or payments":"Try radar or water"}" autocomplete="off">
+        <input id="help-query" type="search" placeholder="${guide?"Try oxygen or FCR":"Try radar or water"}" autocomplete="off">
       </label>
       <label>Topic<select id="help-topic"><option value="">All topics</option>
         ${groups.map(({title},i)=>`<option value="${i}">${esc(title)}</option>`).join("")}
