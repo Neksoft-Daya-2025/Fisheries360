@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cage and pond simulation | Fisheries 360</title>
+<meta name="description" content="Watch simulated water readings change every two seconds and follow low oxygen and turbidity alerts through recovery.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Cage and pond simulation | Fisheries 360">
+<meta property="og:description" content="Watch simulated water readings change every two seconds and follow low oxygen and turbidity alerts through recovery.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body class="demo">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap top"><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Main">
+<a href="features.html">All features</a>
+<a href="operations.html">Farm management</a>
+<a href="water.html">Water & sensors</a>
+<a href="business.html">Business</a>
+<a href="guide.html">Get started</a>
+<a class="mobile" href="http://localhost:3600/#overview">Open local app ↗</a></nav>
+<div class="entry"><a class="desktop" href="http://localhost:3600/#overview">Open app ↗</a><a class="btn" href="operations.html#estimate">Catch calculator <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap lab"><div class="labhead"><div><p class="kicker">Bhopal · Demonstration farm</p><h1>Water <i>monitor.</i></h1></div><p>Choose a cage or pond. Watch readings update every two seconds or jump straight to a warning. The 28-second cycle repeats until you stop it. It uses sample data and controls no equipment.</p></div>
+<div class="units pick" role="group" aria-label="Simulation location"><button data-location="cage" aria-pressed="true">Square cage</button><button data-location="pond" aria-pressed="false">Pond</button></div><div class="console"><div class="station"><div><small>WATER STATION 01</small><h3 id="station-name">Cage A1 · Rohu</h3></div><div class="swim">
+<iframe id="shoal" src="scene.htm" sandbox="allow-scripts" title="Decorative swimming koi" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Pause page animations" title="Pause page animations" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div><div class="actions"><button id="pause">Pause</button><button id="restart">Restart</button><button id="stop">Stop</button></div></div>
+<div id="meters"></div><div class="status"><span id="status" role="status">Preparing simulation</span><span id="clock"></span></div>
+<div class="scenes"><button data-step="0">Normal</button><button data-step="3">Low oxygen</button><button data-step="6">Two alerts</button><button data-step="11">Recovery</button></div></div>
+<noscript>Enable JavaScript to play the water simulation.</noscript>
+<div class="explain"><h2>What <i>changed?</i></h2><div><p>At 6 seconds, dissolved oxygen falls below the demo minimum of 5 mg/L. At 12 seconds, turbidity rises above 40 NTU, indicating cloudier water. Oxygen recovers first, so the second warning stays open until turbidity also falls back within range.</p><p>On a farm, the team can check the location, confirm the sample time and record a follow-up test. The limits here are examples for the simulation.</p><a class="under" href="water.html">Explore sensor connections →</a></div></div></section>
+
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Fish farm software for daily work, water checks and accounts.</p></div>
+<div><b>Explore</b><a href="features.html">All features</a><a href="operations.html">Farm management</a><a href="fish.html">Fish monitoring</a><a href="water.html">Water & sensors</a><a href="business.html">Purchases & sales</a><a href="reports.html">Farm reports</a></div>
+<div><b>Tools</b><a href="demo.html">Water simulator</a><a href="operations.html#estimate">Catch calculator</a><a href="business.html#cost">Feed cost calculator</a><a href="operations.html#volume">Cage calculator</a></div>
+<div><b>Getting started</b><a href="guide.html#setup">Setup checklist</a><a href="access.html">Staff & permissions</a><a href="guide.html#questions">Common questions</a><a href="http://localhost:3600/#overview">Open local app ↗</a></div></div>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustrative farm imagery · Sample data in demos</span><a href="#main">Back to top ↑</a></div></div></footer>
+</body></html>

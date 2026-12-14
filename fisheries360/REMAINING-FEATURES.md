@@ -1,0 +1,13 @@
+# Fisheries completion work
+
+This checklist covers the outstanding local software features from `COMPLETION-STATUS.md`. Existing multi-farm, approval, stock and journal safeguards remain acceptance requirements. A module is complete only when its UI, server validation and targeted tests work together.
+
+1. **Implemented and verified - importer reliability:** delta persistence; fresh/repeated imports preserve non-demo farms, create linked balanced scenarios and are retry-safe. Run the importer and the complete Rust suite without exclusions or diagnostic hooks.
+2. **Implemented and verified - cost centres and projects:** farm-scoped masters, scoped monthly budgets, allocation on expenses and a budget-versus-actual report. Enforce all applicable global and scoped limits atomically at posting.
+3. **Implemented and verified - payroll rules and employee workspace:** effective-dated configurable deduction/contribution rules, reproducible payroll breakdowns, employee/account assignment, own payslips and leave requests with independent review. Employees cannot read another employee's data or alter their own pay.
+4. **Implemented locally - tax configuration and compliance preparation:** approved entity/rate settings, calculated tax/withholding postings and reconciled export documents. Filing activation requires the actual entity/provider credentials; generated drafts must not be labelled as accepted government returns.
+5. **Implemented and verified - biological costing:** approved cost-allocation policy, batch/harvest capitalization and cost release with a reconciled subledger, dependency-aware reversals and no double booking of existing expenses.
+6. **Implemented; provider acceptance required - identity lifecycle and SSO:** configurable provider integration, explicit identity-to-account provisioning, session revocation on credential/account changes and a protected local administrator recovery path. Do not grant farm access from unverified identity claims.
+7. **Local acceptance passed; external acceptance required:** existing production, procurement, sales, returns, accounting and IoT regression tests; full demo import; local rebuild/restart and route/API checks. Physical devices, calibration, raw video/sonar inference, externally hosted SSO and filing providers require the corresponding real environments for final acceptance.
+
+Implementation proceeds in verified vertical slices. No production deployment or government submission is part of local acceptance. Statutory rule values and entity accounting policies must be explicitly configured and reviewed; demo examples stay labelled.

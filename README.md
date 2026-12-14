@@ -1,5 +1,18 @@
 # Fisheries360
 
+## Current Rust ERP and website
+
+Open [fisheries360](fisheries360/README.md) for the Rust application, public website, IoT gateway, demo data and tests. With stable Rust and a C compiler installed, run these commands from the repository root.
+
+```sh
+cd fisheries360
+cargo run --locked
+```
+
+Open the [ERP](http://127.0.0.1:3600/) or [website](http://127.0.0.1:3600/site/). First launch creates a fresh local database. Follow the setup screen to create an administrator.
+
+## Earlier React website and Node backend
+
 Connecting Aquaculture to Intelligence. A product of Neksoft Consultancy Services B.V.
 
 The cinematic hero and narrated product demo use owner-supplied generated concept footage, explicitly labelled. Hardware stills use a code-based diagram while the approved original logo and hardware photographs are pending. See `docs/APPROVED-CORRECTIONS.md`.

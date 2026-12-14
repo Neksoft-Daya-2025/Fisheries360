@@ -1,0 +1,13 @@
+{
+  "name":"Fisheries 360",
+  "short_name":"Fisheries",
+  "start_url":"/#overview",
+  "scope":"/",
+  "display":"standalone",
+  "theme_color":"#066b72",
+  "background_color":"#eff6f7",
+  "icons":[
+    {"src":"/icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/icon-512.png","type":"image/png","sizes":"512x512"}
+  ]
+}

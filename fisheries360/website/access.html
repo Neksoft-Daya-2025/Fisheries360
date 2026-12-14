@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roles and data access | Fisheries 360</title>
+<meta name="description" content="Understand farm permissions, independent approvals, sign-in, audit records and local data storage in Fisheries 360.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Roles and data access | Fisheries 360">
+<meta property="og:description" content="Understand farm permissions, independent approvals, sign-in, audit records and local data storage in Fisheries 360.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body class="access">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap top"><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Main">
+<a href="features.html">All features</a>
+<a href="operations.html">Farm management</a>
+<a href="water.html">Water & sensors</a>
+<a href="business.html">Business</a>
+<a href="guide.html">Get started</a>
+<a class="mobile" href="http://localhost:3600/#overview">Open local app ↗</a></nav>
+<div class="entry"><a class="desktop" href="http://localhost:3600/#overview">Open app ↗</a><a class="btn" href="demo.html">Try demo <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap plain"><div><p class="kicker">Roles & data access</p><h1>Who can see<br><i>which farm?</i></h1><p class="lead">Give a field worker access to the cages and ponds at their assigned farm while keeping wages and supplier payments with the office. Permissions apply by farm and type of record.</p></div><div class="swim">
+<iframe id="shoal" src="scene.htm" sandbox="allow-scripts" title="Decorative swimming koi" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Pause page animations" title="Pause page animations" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div></section><section class="wrap field-example">
+<div><p class="kicker">Purchase approval · Example</p><h2>Who checks<br><i>the invoice?</i></h2><p>A delivery arrives short. The storekeeper records the bags received, the accounts team checks the invoice and a different authorised person reviews the draft. The team can trace the discrepancy before payment.</p><a class="under" href="business.html">Follow the purchase process →</a></div>
+<dl><div><dt>Purchase order</dt><dd>100 bags</dd></div><div><dt>Goods received</dt><dd>80 bags</dd></div><div><dt>Quantity to reconcile</dt><dd>20 bags</dd></div></dl></section>
+<section class="wrap chapter"><div><p class="kicker">Example responsibilities</p><h2>Share the work.<br><i>Keep a record.</i></h2></div><div class="rows"><article><span>01</span><div><h3>Cage or pond operator</h3><p>Enter feeding, growth, mortality and water records at an assigned farm. Leave payroll, accounting and user administration with the office.</p></div></article>
+<article><span>02</span><div><h3>Farm manager</h3><p>Review the daily register, assign tasks, plan catches and check stock. Give approval rights only for the document types the manager handles.</p></div></article>
+<article><span>03</span><div><h3>Accounts team</h3><p>Match purchases, issue invoices and reconcile payments. For controlled transactions, one person submits the draft and another authorised person reviews it.</p></div></article>
+<article><span>04</span><div><h3>Owner or administrator</h3><p>Set up farms, configure role permissions and review audit activity. Assign read-only access to people who need reports without editing rights.</p></div></article></div></section><section class="tint"><div class="wrap paths"><div><p class="kicker">Data handling</p><h2>Where records <i>stay.</i></h2></div><div><h3>In this website</h3><p>The calculators, checklist and simulator run in the browser with no farm login. Their inputs reset on reload. These pages do not query private farm records.</p><h3>In the ERP</h3><p>The local Rust application uses SQLite. Authorised users can export records and create backups. Pending offline entries stay in browser storage on that device until accepted or discarded. Use a trusted device.</p><h3>Signing in</h3><p>Set up an authenticator for privileged actions and keep recovery codes private. The default server accepts local connections only. Access from a separate phone requires a configured secure deployment.</p></div></div></section>
+<section class="end"><div class="wrap"><div><p class="kicker">Interactive demo</p><h2>Watch the <i>water.</i></h2><p>Follow a full water alert cycle in 28 seconds. No sign-in required.</p></div><a class="btn light" href="demo.html">Run simulation <span>↗</span></a></div></section>
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Fish farm software for daily work, water checks and accounts.</p></div>
+<div><b>Explore</b><a href="features.html">All features</a><a href="operations.html">Farm management</a><a href="fish.html">Fish monitoring</a><a href="water.html">Water & sensors</a><a href="business.html">Purchases & sales</a><a href="reports.html">Farm reports</a></div>
+<div><b>Tools</b><a href="demo.html">Water simulator</a><a href="operations.html#estimate">Catch calculator</a><a href="business.html#cost">Feed cost calculator</a><a href="operations.html#volume">Cage calculator</a></div>
+<div><b>Getting started</b><a href="guide.html#setup">Setup checklist</a><a href="access.html">Staff & permissions</a><a href="guide.html#questions">Common questions</a><a href="http://localhost:3600/#overview">Open local app ↗</a></div></div>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustrative farm imagery · Sample data in demos</span><a href="#main">Back to top ↑</a></div></div></footer>
+</body></html>

@@ -1,0 +1,12 @@
+/target/
+/data/
+*.db
+*.db-shm
+*.db-wal
+.tools/
+
+*.key
+
+__pycache__/
+*.pyc
+local-*.log

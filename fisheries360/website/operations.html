@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farm operations and catch calculator | Fisheries 360</title>
+<meta name="description" content="Track fish stocking, survival, growth and catch weight. Estimate biomass and potential gross sales in rupees.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Farm operations and catch calculator | Fisheries 360">
+<meta property="og:description" content="Track fish stocking, survival, growth and catch weight. Estimate biomass and potential gross sales in rupees.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body class="operations">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap top"><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Main">
+<a href="features.html">All features</a>
+<a href="operations.html" aria-current="page">Farm management</a>
+<a href="water.html">Water & sensors</a>
+<a href="business.html">Business</a>
+<a href="guide.html">Get started</a>
+<a class="mobile" href="http://localhost:3600/#overview">Open local app ↗</a></nav>
+<div class="entry"><a class="desktop" href="http://localhost:3600/#overview">Open app ↗</a><a class="btn" href="demo.html">Try demo <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap intro"><div><p class="kicker">Farm management</p><h1>From stocking<br>to <i>sale.</i></h1><p class="lead">Will the fish reach the buyer’s preferred size by collection day? Compare recent samples from the same group of fish, then use the remaining stock count to plan the load.</p><a class="btn" href="#estimate">Calculate a catch <span>→</span></a><div class="related"><a class="under" href="#systems">Set up a farm ↓</a><a class="under" href="fish.html">Check fish growth →</a></div></div><div class="photo-stage"><img src="rohu.webp" alt="Rohu held over pond water" fetchpriority="high"><div class="swim">
+<iframe id="shoal" src="scene.htm" sandbox="allow-scripts" title="Decorative swimming koi" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Pause page animations" title="Pause page animations" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div></div></section><section class="wrap chapter" id="systems"><div><p class="kicker">Farm setup</p><h2>Where do your<br>fish <i>live?</i></h2><p>Choose the farm first. Give each location a name that matches the sign your team sees on site.</p></div>
+<div class="rows">
+<article><span>01</span><div><h3>Earthen ponds</h3><p>Enter the water surface area in hectares. Keep separate groups of fish in Pond 01 under different batch names so you can compare their growth.</p></div></article>
+<article><span>02</span><div><h3>Square fish cages</h3><p>Use one pond record per cage, even when cages share a reservoir. For Cage A1, enter the surface area of the net pen. Keep net depth on your farm plan. A 6 m square pen with 4 m underwater holds about 144 m³.</p><a class="under" href="#volume">Calculate cage size →</a></div></article>
+<article><span>03</span><div><h3>Tanks</h3><p>Label each tank separately. When you log a water test or feed a batch, check the tank name so the next shift knows exactly where to look.</p></div></article>
+</div></section><section class="wrap field-example">
+<div><p class="kicker">Pond 01 · Rohu · Example</p><h2>How many fish<br><i>are left?</i></h2><p>You stocked 5,000 rohu. After 120 recorded losses and an earlier catch of 880 fish, the next estimate starts with 4,000 fish. At an average of 650 g, that’s about 2,600 kg still in the pond.</p><a class="under" href="#estimate">Estimate the next catch →</a></div>
+<dl><div><dt>Fish stocked</dt><dd>5,000</dd></div><div><dt>Recorded losses</dt><dd>−120</dd></div><div><dt>Earlier catch</dt><dd>−880</dd></div><div><dt>Fish remaining</dt><dd>4,000</dd></div></dl></section>
+<section class="wrap chapter"><div><p class="kicker">A batch is a group of fish stocked together</p><h2>Which records<br><i>matter?</i></h2></div><div class="rows"><article><span>01</span><div><h3>Record the fish you start with</h3><p>Register the cage, pond or tank and its area. Give each batch a name, species, stocking date, number of fish and initial average weight. Start a separate batch for a second stocking.</p></div></article>
+<article><span>02</span><div><h3>Record the daily rounds</h3><p>Choose the batch and feed item. Each entry reduces feed inventory and records the cost, so the next shift can check how much is left. Record fish deaths separately with the count and observed reason.</p></div></article>
+<article><span>03</span><div><h3>Compare samples</h3><p>Log the sample size and average weight in grams. Compare dates on the growth chart and review appetite, behaviour, treatments and withdrawal periods alongside the numbers.</p></div></article>
+<article><span>04</span><div><h3>Plan a partial or final catch</h3><p>Compare your target with the latest sample. Record the actual count and weight landed. A partial catch leaves the remaining fish in the batch and adds the landed weight to available stock.</p></div></article></div></section><section class="tint" id="estimate"><div class="wrap tool"><div><p class="kicker">Interactive calculator</p><h2>What could you <i>sell?</i></h2><p>Try your own figures. The calculator rounds the catch down to whole fish. It assumes a representative sample and a single price. Actual landed weight and buyer deductions can change the result.</p></div>
+<form id="calculator"><div class="inputs"><label>Fish remaining<input type="number" required value="3200" min="0" max="100000000" step="1" inputmode="numeric"></label><label>Average weight (g)<input type="number" required value="750" min="0" max="1000000" step="0.01" inputmode="decimal"></label><label>Share to catch (%)<input type="number" required value="50" min="0" max="100" step="0.1" inputmode="decimal"></label><label>Price per kg (₹)<input type="number" required value="175" min="0" max="1000000" step="0.01" inputmode="decimal"></label></div>
+<output aria-live="polite"></output><button type="reset" class="under">Reset example ↺</button></form></div></section><aside class="wrap note"><h3>Planning a buyer order?</h3><p>Use weighed catch stock for a confirmed sale. The calculator shows a projection and makes no reservations.</p><a href="business.html" class="under">Follow a sale through to payment →</a></aside>
+<section class="tint" id="volume"><div class="wrap tool"><div><p class="kicker">Square cage calculator</p><h2>How much water<br>is <i>inside?</i></h2><p>Multiply side length by side length and submerged net depth. Use the footprint for your farm register and the volume to compare cages. Current, sag and net shape can change the usable space. This calculator does not prescribe stocking density.</p></div>
+<form id="volume-form"><div class="inputs">
+<label>Square side (m)<input type="number" required min="0.01" max="1000" step="0.01" value="6"></label>
+<label>Net depth in water (m)<input type="number" required min="0.01" max="500" step="0.01" value="4"></label>
+<label>Identical cages<input type="number" required min="1" max="10000" step="1" value="4"></label></div>
+<output aria-live="polite">36 m² footprint · 144 m³ per cage · 576 m³ total</output><button type="reset" class="under">Reset example ↺</button></form></div></section><section class="end"><div class="wrap"><div><p class="kicker">Interactive demo</p><h2>Watch the <i>water.</i></h2><p>Follow a full water alert cycle in 28 seconds. No sign-in required.</p></div><a class="btn light" href="demo.html">Run simulation <span>↗</span></a></div></section>
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Fish farm software for daily work, water checks and accounts.</p></div>
+<div><b>Explore</b><a href="features.html">All features</a><a href="operations.html">Farm management</a><a href="fish.html">Fish monitoring</a><a href="water.html">Water & sensors</a><a href="business.html">Purchases & sales</a><a href="reports.html">Farm reports</a></div>
+<div><b>Tools</b><a href="demo.html">Water simulator</a><a href="operations.html#estimate">Catch calculator</a><a href="business.html#cost">Feed cost calculator</a><a href="operations.html#volume">Cage calculator</a></div>
+<div><b>Getting started</b><a href="guide.html#setup">Setup checklist</a><a href="access.html">Staff & permissions</a><a href="guide.html#questions">Common questions</a><a href="http://localhost:3600/#overview">Open local app ↗</a></div></div>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustrative farm imagery · Sample data in demos</span><a href="#main">Back to top ↑</a></div></div></footer>
+</body></html>

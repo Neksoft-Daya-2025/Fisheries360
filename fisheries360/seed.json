@@ -1,0 +1,114 @@
+{
+  "ponds": [
+    {
+      "name": "Pond A-01",
+      "species": "Vannamei shrimp",
+      "area": 1.2,
+      "stock": 120000,
+      "day": 64,
+      "oxygen": 6.2,
+      "ph": 7.8,
+      "temp": 28.4
+    },
+    {
+      "name": "Pond A-02",
+      "species": "Vannamei shrimp",
+      "area": 1.5,
+      "stock": 150000,
+      "day": 48,
+      "oxygen": 4.1,
+      "ph": 7.6,
+      "temp": 29.1
+    },
+    {
+      "name": "Pond B-01",
+      "species": "Rohu",
+      "area": 2,
+      "stock": 40000,
+      "day": 92,
+      "oxygen": 6.8,
+      "ph": 7.4,
+      "temp": 27.8
+    },
+    {
+      "name": "Pond B-02",
+      "species": "Tilapia",
+      "area": 1.8,
+      "stock": 60000,
+      "day": 76,
+      "oxygen": 6.5,
+      "ph": 7.7,
+      "temp": 28.2
+    }
+  ],
+  "feed": [
+    {
+      "date": "2026-12-04",
+      "pond": "Pond A-01",
+      "feed": "Shrimp Grower 35%",
+      "quantity": 48
+    },
+    {
+      "date": "2026-12-04",
+      "pond": "Pond A-02",
+      "feed": "Shrimp Grower 35%",
+      "quantity": 36
+    },
+    {
+      "date": "2026-12-04",
+      "pond": "Pond B-01",
+      "feed": "Fish Grower 28%",
+      "quantity": 62
+    }
+  ],
+  "inventory": [
+    {
+      "name": "Shrimp Grower 35%",
+      "category": "Feed",
+      "quantity": 1250,
+      "unit": "kg",
+      "minimum": 500
+    },
+    {
+      "name": "Fish Grower 28%",
+      "category": "Feed",
+      "quantity": 320,
+      "unit": "kg",
+      "minimum": 400
+    },
+    {
+      "name": "Water testing kits",
+      "category": "Consumables",
+      "quantity": 18,
+      "unit": "kits",
+      "minimum": 5
+    },
+    {
+      "name": "Probiotic culture",
+      "category": "Water treatment",
+      "quantity": 45,
+      "unit": "kg",
+      "minimum": 20
+    }
+  ],
+  "tasks": [
+    {
+      "name": "Morning water sampling",
+      "pond": "Pond A-01",
+      "owner": "Farm team",
+      "status": "Pending"
+    },
+    {
+      "name": "Inspect aerator motor",
+      "pond": "Pond A-02",
+      "owner": "Maintenance",
+      "status": "Pending"
+    },
+    {
+      "name": "Weekly growth sampling",
+      "pond": "Pond B-01",
+      "owner": "Farm team",
+      "status": "Completed"
+    }
+  ]
+}

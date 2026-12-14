@@ -1,0 +1,835 @@
+"""Local role acceptance suite. Run from the project root with Chrome, requests and Playwright installed.
+Builds an isolated copy for a test-only loopback port. No existing database or credentials are used.
+"""
+
+import shutil, socket
+import tempfile, subprocess, requests, time, os, secrets, json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+base = "http://127.0.0.1:13600"
+pwd = secrets.token_hex(14)
+sessions = {}
+
+
+def api(role, path, body=None, status=200, farm=1, method=None):
+    s = sessions.setdefault(role, requests.Session())
+    r = s.request(
+        method or ("GET" if body is None else "POST"),
+        base + "/api/" + path,
+        headers={"X-Farm-Id": str(farm)},
+        json=body,
+        timeout=15,
+    )
+    assert r.status_code == status, (role, path, status, r.status_code, r.text[:160])
+    return (
+        r.json()
+        if "application/json" in r.headers.get("Content-Type", "")
+        else r.content
+    )
+
+
+def chain():
+    from datetime import datetime, timezone
+
+    def post(kind, poster="accountant", **fields):
+        doc = api(
+            "manager",
+            "documents",
+            dict(kind=kind, payload=fields, idempotencyKey=secrets.token_hex(12)),
+        )
+        for role, action in [
+            ("manager", "submit"),
+            ("approver", "approve"),
+            (poster, "post"),
+        ]:
+            doc = api(
+                role,
+                "documents/" + doc["id"] + "/" + action,
+                dict(expectedVersion=doc["version"]),
+            )
+        assert doc["status"] == "Posted"
+        return doc["recordId"]
+
+    def add(role, k, **fields):
+        return api(role, "records/" + k, fields)[k][-1]["id"]
+
+    day = "2020-01-01"
+    nextday = "2020-01-02"
+    end = "2020-01-04"
+    pond = api("operator", "state")["ponds"][0]["id"]
+    item = add(
+        "manager",
+        "inventory",
+        name="QA Feed",
+        category="Feed",
+        quantity=0,
+        unitCost=0,
+        unit="kg",
+        minimum=1,
+    )
+    supplier = add("accountant", "suppliers", name="QA vendor", contact="123")
+    req = post(
+        "purchaseRequisitions",
+        date=day,
+        itemId=item,
+        quantity=10,
+        requiredDate=end,
+        reference="REQ-1",
+        reason="Test",
+    )
+    po = post(
+        "purchaseOrders",
+        date=day,
+        requisitionId=req,
+        supplierId=supplier,
+        itemId=item,
+        quantity=10,
+        unitCost=60,
+        deliveryDate=end,
+        reference="PO-1",
+    )
+    grn = post(
+        "goodsReceipts", date=day, purchaseOrderId=po, quantity=10, reference="GRN-1"
+    )
+    bill = post(
+        "purchases",
+        date=day,
+        goodsReceiptId=grn,
+        purchaseOrderId=po,
+        supplierId=supplier,
+        itemId=item,
+        quantity=10,
+        unitCost=60,
+        reference="BILL-1",
+    )
+    post("payments", date=day, purchaseId=bill, amount=600)
+    print("Procurement and settlement passed")
+    batch = add(
+        "operator",
+        "batches",
+        date=day,
+        name="QA Rohu",
+        pondId=pond,
+        species="Rohu",
+        stock=1000,
+        initialWeight=10,
+    )
+    add("operator", "feed", date=day, batchId=batch, itemId=item, quantity=2)
+    add(
+        "operator",
+        "samples",
+        date=day,
+        batchId=batch,
+        sampleCount=30,
+        averageWeight=120,
+    )
+    add("operator", "mortality", date=day, batchId=batch, count=3, reason="QA record")
+    harvest = add(
+        "operator", "harvests", date=nextday, batchId=batch, count=100, weight=20
+    )
+    stock = next(x for x in api("viewer", "state")["inventory"] if x["id"] == item)
+    assert stock["quantity"] == 8 and "valuePaise" not in stock
+    buyer = add("accountant", "customers", name="QA customer", contact="123")
+    so = post(
+        "salesOrders",
+        date=nextday,
+        customerId=buyer,
+        species="Rohu",
+        weight=20,
+        unitPrice=100,
+        deliveryDate=end,
+        reference="SO-1",
+    )
+    post(
+        "salesReservations",
+        date=nextday,
+        salesOrderId=so,
+        harvestId=harvest,
+        weight=10,
+        reference="RES-1",
+    )
+    sale = post(
+        "sales",
+        date=nextday,
+        salesOrderId=so,
+        customerId=buyer,
+        harvestId=harvest,
+        weight=10,
+        unitPrice=100,
+        reference="INV-1",
+    )
+    dispatch = post(
+        "dispatches",
+        date=nextday,
+        saleId=sale,
+        weight=10,
+        reference="DSP-1",
+        vehicle="Truck",
+        destination="Bhopal",
+    )
+    post(
+        "deliveries",
+        date=end,
+        dispatchId=dispatch,
+        weight=10,
+        reference="POD-1",
+        receivedBy="Buyer",
+    )
+    post("receipts", date=end, saleId=sale, amount=1000)
+    print("Production to delivery and receipt passed")
+    employee = add(
+        "manager",
+        "employees",
+        name="QA Staff",
+        jobTitle="Supervisor",
+        dailyRate=100,
+        contact="123",
+    )
+    uid = api("manager", "session")["user"]["id"]
+    api("admin", "employee/links", dict(userId=uid, employeeId=employee))
+    run = post(
+        "payrollRuns",
+        "manager",
+        date=end,
+        employeeId=employee,
+        periodStart=day,
+        periodEnd=end,
+        basic=1000,
+        allowance=0,
+        deduction=100,
+        employerContribution=50,
+        deductionReference="January",
+        note="Wages",
+    )
+    post(
+        "payrollSettlements",
+        "manager",
+        date=end,
+        runId=run,
+        amount=900,
+        reference="SAL-1",
+    )
+    assert api("manager", "employee/own")["payrollRuns"][0]["netPaise"] == 90000
+    assert not api("operator", "employee/own")["linked"]
+    journal = api("auditor", "state")["journal"]
+    assert sum(x.get("creditPaise", 0) - x.get("debitPaise", 0) for x in journal) == 0
+    period = dict(
+        month="2020-01", closed=True, expectedVersion=0, reason="Monthly review"
+    )
+    api("accountant", "periods", period)
+    period.update(closed=False, expectedVersion=1)
+    api("accountant", "periods", period, 403)
+    api("admin", "periods", period)
+    print("Payroll, balanced journal and period controls passed")
+    for protocol, event in [
+        ("HTTP gateway", dict(temperature=24, turbidity=36)),
+        (
+            "Camera gateway",
+            dict(
+                kind="fishObservations",
+                estimatedCount=12,
+                confidence=75,
+                zone="East",
+                appetite="Not assessed",
+                behaviour="Normal",
+                signs="Test",
+                evidenceReference="frame-1",
+            ),
+        ),
+    ]:
+        dev = add("manager", "devices", name=protocol, pondId=pond, protocol=protocol)
+        path = "device-keys/" + dev
+        api("operator", path, {}, 403)
+        token = api("manager", path, {})["token"]
+        event.update(measuredAt=datetime.now(timezone.utc).isoformat(), eventId=dev)
+
+        def send():
+            return requests.post(
+                base + "/api/telemetry",
+                json=event,
+                headers={"Authorization": "Bearer " + token},
+                timeout=8,
+            )
+
+        first = send()
+        assert first.ok, first.text
+        assert send().json()["replayed"]
+        api("manager", path, {})
+        assert send().status_code == 401
+    assert any(r.get("turbidity") == 36 for r in api("viewer", "state")["readings"])
+    print("Telemetry, camera observation, deduplication, key rotation passed")
+
+
+def enroll(role):
+    import hmac, base64
+
+    secret = api(role, "mfa/enroll", dict(password=pwd))["secret"]
+    digest = hmac.digest(
+        base64.b32decode(secret), int(time.time() // 30).to_bytes(8, "big"), "sha1"
+    )
+    n = digest[-1] & 15
+    code = (int.from_bytes(digest[n : n + 4], "big") & 0x7FFFFFFF) % 1000000
+    assert api(role, "mfa/confirm", dict(password=pwd, code=f"{code:06}"))["enabled"]
+
+
+def run(server, exe, directory, environment):
+    for i in range(50):
+        assert server.poll() is None, "Test server exited"
+        try:
+            if (
+                requests.get(base + "/api/session", timeout=3)
+                .json()
+                .get("setupRequired")
+                and server.poll() is None
+            ):
+                break
+        except requests.ConnectionError:
+            pass
+        time.sleep(0.1)
+    else:
+        raise RuntimeError("Expected new fixture")
+    api("admin", "setup", dict(name="QAdmin", password=pwd))
+    api("admin", "backup", status=428)
+    enroll("admin")
+    api("admin", "farms", dict(name="QA Second", location="Bhopal"))
+    for (
+        role
+    ) in "manager operator viewer accountant approver auditor specialist".split():
+        auth = dict(name="QA" + role, password=pwd)
+        api(
+            "admin",
+            "users",
+            dict(**auth, role=role if role != "specialist" else "manager", farms=[1]),
+        )
+        who = api(role, "login", auth)["user"]
+        enroll(role)
+        if role == "specialist":
+            api(
+                "admin",
+                "roles",
+                dict(name="water-specialist", permissions=["production.read"]),
+            )
+            api(
+                "admin",
+                "memberships",
+                dict(userId=who["id"], farmId=1, role="water-specialist"),
+            )
+        api(role, "state", status=403, farm=2)
+        api(role, "users", status=403)
+        api(role, "roles", status=403)
+        api(role, "system-backup", status=403)
+    chain()
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel="chrome", headless=True)
+        pages = {}
+        problems = []
+        for role, s in sessions.items():
+            page = b.new_page()
+            pages[role] = page
+            page.set_default_timeout(4500)
+            page.context.add_cookies(
+                [dict(name=k, value=v, url=base) for k, v in s.cookies.items()]
+            )
+            page.on("pageerror", lambda e, r=role: problems.append([r, str(e)[:150]]))
+            page.on(
+                "response",
+                lambda e, r=role: (
+                    problems.append([r, e.url, e.status]) if e.status >= 400 else None
+                ),
+            )
+            page.goto(base)
+            try:
+                page.wait_for_selector(".sidebar-item")
+            except:
+                print(role, page.inner_text("body")[:200], problems)
+                raise
+            keys = page.eval_on_selector_all(
+                ".sidebar-item", "a=>a.map(n=>n.hash.slice(1))"
+            )
+            print(role, len(keys), flush=True)
+            audit = page.evaluate(
+                """keys=>{
+   let errors=[],links={},forms=[],buttons={};
+   for(let k of keys){
+    try{
+     history.replaceState(null,'','#'+k);render();
+     if(!document.querySelector('.sidebar-item.active')||document.body.innerText.includes('Access restricted'))errors.push(k);
+     for(let a of document.querySelectorAll('main a[href^="#"]'))if(!keys.includes(a.hash.slice(1))&&a.hash) (links[k]??=[]).push(a.hash);
+     if(document.querySelector('#add')){document.querySelector('#add').click();if(!document.querySelector('dialog[open]')) errors.push(k+' form');else forms.push(k);document.querySelector('dialog[open]')?.close()}
+     if(definitions[k]?.control||k==='overview')buttons[k]=[...new Set([...document.querySelectorAll('main button')].map(n=>n.innerText.trim()))].slice(0,15);
+    }catch(e){errors.push([k,e.message])}
+   }
+   return {keys,errors,links,forms,buttons,permissions:data.access.permissions}
+   }""",
+                keys,
+            )
+            Path("data/qa/" + role + ".json").write_text(json.dumps(audit))
+            assert not audit["errors"] and not audit["links"], audit
+            print(
+                "forms",
+                len(audit["forms"]),
+                "errors",
+                audit["errors"],
+                "links",
+                str(audit["links"])[:300],
+                flush=True,
+            )
+        print("problems", problems, flush=True)
+        flows(pages, exe, directory, environment)
+        assert not problems, problems
+        b.close()
+
+
+def flows(pages, exe, directory, environment):
+    def visit(role, k):
+        page = pages[role]
+        page.goto(base + "/#" + k)
+        page.reload()
+        page.wait_for_selector(
+            '.sidebar-item.active[href="#' + k + '"]', state="attached"
+        )
+        return page
+
+    def save(p):
+        p.click("#submit-record")
+        try:
+            p.wait_for_selector("#record-dialog", state="hidden")
+        except:
+            print(
+                p.inner_text("#form-error"),
+                p.eval_on_selector_all("#fields :invalid", "els=>els.map(e=>e.id)"),
+            )
+            raise
+
+    def docact(role, doc, act, expected):
+        p = visit(role, "documents")
+        with p.expect_response(
+            lambda r: "/api/documents" in r.url and r.request.method == "POST"
+        ) as resp:
+            p.click('[data-doc-id="' + doc["id"] + '"][data-doc-action="' + act + '"]')
+            if act in ("reject", "reverse"):
+                p.fill("#control-reason", "Testing independent review")
+                save(p)
+        assert resp.value.ok, resp.value.text()
+        updated = resp.value.json()
+        assert updated["status"] == expected, updated
+        p.wait_for_load_state("networkidle")
+        return updated
+
+    p = visit("manager", "expenses")
+    p.click("#add")
+    p.select_option("#f-category", label="Fuel")
+    p.fill("#f-description", "Aerator diesel")
+    p.fill("#f-amount", "123")
+    with p.expect_response(
+        lambda r: "/api/documents" in r.url and r.request.method == "POST"
+    ) as resp:
+        save(p)
+    d = resp.value.json()
+    assert d["status"] == "Draft"
+    d = docact("manager", d, "submit", "Submitted")
+    for role in (
+        "manager",
+        "viewer",
+        "operator",
+        "accountant",
+        "auditor",
+        "specialist",
+    ):
+        api(
+            role,
+            "documents/" + d["id"] + "/approve",
+            dict(expectedVersion=d["version"]),
+            403,
+        )
+    d = docact("approver", d, "reject", "Rejected")
+    p = visit("manager", "documents")
+    p.click('[data-doc-action="edit"][data-doc-id="' + d["id"] + '"]')
+    p.fill("#f-amount", "125")
+    save(p)
+    d = docact("manager", d, "submit", "Submitted")
+    d = docact("approver", d, "approve", "Approved")
+    d = docact("accountant", d, "post", "Posted")
+    assert any(
+        x["amountPaise"] == 12500 for x in api("auditor", "exports/expenses")["rows"]
+    )
+    r = docact("accountant", d, "reverse", "Draft")
+    r = docact("accountant", r, "submit", "Submitted")
+    r = docact("approver", r, "approve", "Approved")
+    docact("accountant", r, "post", "Posted")
+    assert any(
+        x["id"] == d["recordId"] and x["reversed"]
+        for x in api("auditor", "state")["expenses"]
+    )
+    print("Expense rejection, edit, approval, posting, export and reversal passed")
+    p = visit("operator", "tasks")
+    p.click("#add")
+    p.fill("#f-name", "QA inspect aerator")
+    p.select_option("#f-pondId", index=1)
+    p.fill("#f-dueDate", "2026-12-14")
+    p.fill("#f-owner", "Crew")
+    save(p)
+    assert "QA inspect aerator" in visit("viewer", "tasks").inner_text("main")
+    print("Operator to viewer passed")
+    p = visit("manager", "myWorkspace")
+    p.fill("#own-leave-form [name=start]", "2026-12-20")
+    p.fill("#own-leave-form [name=end]", "2026-12-21")
+    p.fill("#own-leave-form [name=reason]", "Family event")
+    with p.expect_response("**/api/employee/leave") as response:
+        p.click("#own-leave-form button")
+    assert response.value.ok
+    assert not visit("manager", "leaveReview").locator("[data-leave-review]").count()
+    p = visit("approver", "leaveReview")
+    p.click("[data-decision=Approved]")
+    p.fill("#fields [name=note]", "Coverage arranged")
+    save(p)
+    assert "Coverage arranged" in visit("manager", "myWorkspace").inner_text("main")
+    print("Leave and independent review passed")
+
+    def bank_post(kind, fields):
+        p = visit("accountant", kind)
+        if kind == "bankStatementImports":
+            p.click("#import-bank-csv")
+            p.fill("#import-reference", "QA-CSV")
+            p.select_option("#import-bank", bank)
+            csv = "date,direction,amount,reference\r\n2020-03-02,Credit,1000,QA-BANK-01\r\n"
+            p.set_input_files(
+                "#bank-csv-file",
+                dict(name="test.csv", mimeType="text/csv", buffer=csv.encode()),
+            )
+        else:
+            p.click("#add")
+            for key, value in fields.items():
+                field = p.locator("#f-" + key)
+                if field.evaluate("e=>e.tagName") == "SELECT":
+                    if key == "journalLineId":
+                        assert field.locator("option:enabled").count() == 2
+                        assert "₹" in field.inner_text()
+                    field.select_option(value)
+                else:
+                    field.fill(value)
+        with p.expect_response(
+            lambda r: r.url.endswith("/api/documents") and r.request.method == "POST"
+        ) as response:
+            save(p)
+        doc = response.value.json()
+        doc = docact("accountant", doc, "submit", "Submitted")
+        doc = docact("approver", doc, "approve", "Approved")
+        return docact("accountant", doc, "post", "Posted")["recordId"]
+
+    bank = bank_post(
+        "bankAccounts",
+        dict(
+            date="2020-03-01",
+            name="QA Operating",
+            bankName="QA Bank",
+            lastFour="1234",
+            statementOpening="0",
+        ),
+    )
+    funding = bank_post(
+        "funds",
+        dict(
+            date="2020-03-01", description="Capital", amount="1000", bankAccountId=bank
+        ),
+    )
+    second = bank_post(
+        "funds",
+        dict(
+            date="2020-03-01",
+            description="Second deposit",
+            amount="50",
+            bankAccountId=bank,
+        ),
+    )
+    bank_post("bankStatementImports", {})
+    state = api("auditor", "state")
+    line = next(
+        r["id"]
+        for r in state["journal"]
+        if r["sourceId"] == funding and r["debitPaise"] == 100000
+    )
+    statement = next(
+        r["id"] for r in state["bankStatements"] if r["reference"] == "QA-BANK-01"
+    )
+    bank_post(
+        "bankReconciliations",
+        dict(
+            bankAccountId=bank,
+            statementId=statement,
+            journalLineId=line,
+            reason="Bank confirmed",
+        ),
+    )
+    p = visit("auditor", "bankReport")
+    values = (
+        p.locator("tbody tr")
+        .filter(has_text="QA Operating")
+        .locator("td")
+        .all_text_contents()
+    )
+    assert values[1:] == ["₹1,050.00", "₹1,000.00", "₹50.00", "1", "0"], values
+    second_line = next(
+        r["id"]
+        for r in state["journal"]
+        if r["sourceId"] == second and r["debitPaise"] == 5000
+    )
+    extra = bank_post(
+        "bankStatements",
+        dict(
+            date="2020-03-02",
+            bankAccountId=bank,
+            direction="Credit",
+            amount="50",
+            reference="QA-BANK-02",
+        ),
+    )
+    bank_post(
+        "bankReconciliations",
+        dict(
+            bankAccountId=bank,
+            statementId=extra,
+            journalLineId=second_line,
+            reason="Second deposit verified",
+        ),
+    )
+    p = visit("auditor", "bankReport")
+    values = (
+        p.locator("tbody tr")
+        .filter(has_text="QA Operating")
+        .locator("td")
+        .all_text_contents()
+    )
+    assert values[1:] == ["₹1,050.00", "₹1,050.00", "₹0.00", "0", "0"], values
+    assert (
+        not visit("auditor", "bankStatementImports").locator("#import-bank-csv").count()
+    )
+    print(
+        "Bank account, funding, CSV import, reconciliation and auditor balances passed"
+    )
+
+    checks = 0
+    kinds = pages["admin"].evaluate(
+        "Object.entries(permissionResource).filter(([k])=>!definitions[k]?.control).map(([k,v])=>[k,v])"
+    )
+    for role, p in pages.items():
+        perms = p.evaluate("data.access.permissions")
+        for k, res in kinds:
+            for action, path in [("read", "registers/"), ("export", "exports/")]:
+                api(
+                    role,
+                    path + k,
+                    status=200
+                    if "*" in perms
+                    or (res + ".read" in perms and res + "." + action in perms)
+                    else 403,
+                )
+                checks += 1
+            for act, method, tail in [
+                ("create", "POST", ""),
+                ("update", "PATCH", "/example"),
+            ]:
+                if "*" not in perms and res + "." + act not in perms:
+                    api(role, "records/" + k + tail, {}, 403, method=method)
+                    checks += 1
+        print(role, checks)
+    print("RBAC checks", checks)
+    # Seed only the disposable server, never the normal local database.
+    subprocess.run(
+        [exe, "--seed-demo"],
+        cwd=directory,
+        env=environment,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    demo = next(f["id"] for f in api("admin", "farms") if f.get("demo"))
+    for role in sessions:
+        if role != "admin":
+            who = api(role, "session")["user"]
+            api(
+                "admin",
+                "users/" + str(who["id"]),
+                dict(name=who["name"], role=who["role"], farms=[1, demo]),
+                method="PATCH",
+            )
+            if role == "specialist":
+                api(
+                    "admin",
+                    "memberships",
+                    dict(userId=who["id"], farmId=demo, role="water-specialist"),
+                )
+    initial = api("admin", "state", farm=demo)
+    gateway = next(
+        x
+        for x in reversed(initial["devices"])
+        if x["protocol"] in ("HTTP gateway", "MQTT adapter")
+    )
+    sample = dict(deviceId=gateway["id"], scenario="normal")
+    api("manager", "iot/simulate", sample, status=403, farm=1)
+    api("admin", "iot/simulate", sample, status=403, farm=2)
+    for role in (
+        "viewer",
+        "operator",
+        "auditor",
+        "approver",
+        "accountant",
+        "specialist",
+    ):
+        api(role, "iot/simulate", sample, status=403, farm=demo)
+        p = pages[role]
+        p.goto(base + "/#iot")
+        p.reload()
+        p.wait_for_selector("#farm-select")
+        assert p.input_value("#farm-select") == str(demo)
+        assert not p.locator("#iot-demo-sample").count()
+    for role, scenario, oxygen, turbidity in [
+        ("admin", "low-oxygen", 2.5, 18),
+        ("manager", "turbid", 6, 95),
+        ("manager", "normal", 6, 18),
+    ]:
+        p = visit(role, "iot")
+        p.select_option("#iot-demo-device", gateway["id"])
+        p.select_option("#iot-demo-scenario", scenario)
+        with p.expect_response("**/api/iot/simulate") as resp:
+            p.click("#iot-demo-sample")
+        assert resp.value.ok, resp.value.text()
+        result = resp.value.json()
+        assert result["simulated"]
+        p.wait_for_load_state("networkidle")
+        assert p.input_value("#iot-demo-device") == gateway["id"]
+        assert p.input_value("#iot-demo-scenario") == scenario
+        assert "Simulated" in p.inner_text("#iot-result")
+        assert (
+            "Simulation active"
+            in p.locator("tr").filter(has_text=gateway["name"]).first.inner_text()
+        )
+        state = api("operator", "state", farm=demo)
+        r = next(x for x in state["readings"] if x["id"] == result["readingId"])
+        assert (
+            r["demo"]
+            and r["pondId"] == gateway["pondId"]
+            and r["oxygen"] == oxygen
+            and r["turbidity"] == turbidity
+        )
+        q = visit("viewer", "monitoring")
+        q.select_option("#monitor-pond", gateway["pondId"])
+        cards = q.locator(".monitor-card").all_inner_texts()
+        assert "Simulated reading" in cards[1] and "Simulated reading" in cards[3]
+        assert str(oxygen) in cards[1] and str(turbidity) in cards[3], cards[:4]
+        assert ("Below limit" if oxygen < 5 else "Within configured limits") in cards[
+            1
+        ], cards[1]
+        assert (
+            "Above limit" if turbidity > 40 else "Within configured limits"
+        ) in cards[3], cards[3]
+    assert (
+        len(api("admin", "state", farm=demo)["readings"])
+        == len(initial["readings"]) + 3
+    )
+    print("All simulator scenarios, permission denials and viewer alerts passed")
+
+    uid = api("specialist", "session")["user"]["id"]
+    p = visit("admin", "memberships")
+    p.click("#assign-role")
+    p.select_option("#grant-user", str(uid))
+    p.select_option("#grant-farm", "1")
+    assert p.input_value("#grant-role") == "water-specialist"
+    p.select_option("#grant-role", ":default")
+    save(p)
+    assert api("specialist", "state")["access"]["role"] == "manager"
+    p = pages["specialist"]
+    p.reload()
+    p.select_option("#farm-select", "1")
+    p.locator('a[href="#reports"]').wait_for(state="attached")
+    p.goto(base + "/#reports")
+    p.wait_for_selector("#backup")
+    api(
+        "admin",
+        "users/" + str(uid),
+        dict(name="QAspecialist", role="viewer", farms=[1]),
+        method="PATCH",
+    )
+    p = pages["specialist"]
+    p.click("#refresh")
+    p.get_by_text("Access restricted", exact=True).wait_for()
+    assert not p.locator("#backup").count()
+    api("admin", "users/" + str(uid), dict(disabled=True), method="PATCH")
+    api("specialist", "state", status=401)
+    for role in sessions:
+        if role == "specialist":
+            continue
+        api(role, "logout", {})
+        api(role, "state", status=401)
+    print("Grant reset, role change, revocation and logout passed")
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Assertions are required")
+    root = Path(__file__).resolve().parents[1]
+    os.chdir(root)
+    Path("data/qa").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        for folder in ("src", "assets"):
+            shutil.copytree(root / folder, tmp / folder)
+        for f in [
+            *root.glob("*.js"),
+            root / "styles.css",
+            root / "index.html",
+            root / "seed.json",
+            root / "Cargo.lock",
+        ]:
+            shutil.copy2(f, tmp)
+        (tmp / "Cargo.toml").write_text(
+            Path("Cargo.toml").read_text("utf8").replace("fisheries360", "rolefixture"),
+            "utf8",
+        )
+        main_rs = tmp / "src/main.rs"
+        main_rs.write_text(main_rs.read_text("utf8").replace(":3600", ":13600"), "utf8")
+        env = dict(os.environ)
+        cargo = root / ".tools/cargo/bin/cargo.exe"
+        if cargo.exists():
+            env.update(
+                CARGO_HOME=str(root / ".tools/cargo"),
+                RUSTUP_HOME=str(root / ".tools/rustup"),
+            )
+        else:
+            cargo = "cargo"
+        subprocess.run(
+            [
+                cargo,
+                "build",
+                "--offline",
+                "--manifest-path",
+                tmp / "Cargo.toml",
+                "--target-dir",
+                root / "target",
+            ],
+            env=env,
+            check=True,
+        )
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 13600))
+        env.update(
+            FISHERIES_DB=str(tmp / "qa.db"),
+            FISHERIES_KEY_FILE=str(tmp / "test.key"),
+            FISHERIES_REQUIRE_MFA="1",
+        )
+        exe = (
+            root
+            / "target/debug"
+            / ("rolefixture.exe" if os.name == "nt" else "rolefixture")
+        )
+        with subprocess.Popen([exe], cwd=d, env=env) as server:
+            try:
+                run(server, exe, d, env)
+            finally:
+                server.terminate()
+                server.wait()
+
+
+if __name__ == "__main__":
+    main()

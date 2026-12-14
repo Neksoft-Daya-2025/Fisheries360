@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water quality and IoT | Fisheries 360</title>
+<meta name="description" content="Connect water stations, review weather and distinguish fresh readings from old samples. Learn how camera and sonar estimates enter Fisheries 360.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Water quality and IoT | Fisheries 360">
+<meta property="og:description" content="Connect water stations, review weather and distinguish fresh readings from old samples. Learn how camera and sonar estimates enter Fisheries 360.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body class="water">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap top"><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Main">
+<a href="features.html">All features</a>
+<a href="operations.html">Farm management</a>
+<a href="water.html" aria-current="page">Water & sensors</a>
+<a href="business.html">Business</a>
+<a href="guide.html">Get started</a>
+<a class="mobile" href="http://localhost:3600/#overview">Open local app ↗</a></nav>
+<div class="entry"><a class="desktop" href="http://localhost:3600/#overview">Open app ↗</a><a class="btn" href="demo.html">Try demo <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap intro"><div><p class="kicker">Water & sensors</p><h1>Which reading<br><i>changed?</i></h1><p class="lead">When a reading changes, see which cage or pond it came from, when it was sampled and whether the station is still reporting. Enter tests by hand or connect a compatible gateway.</p><a class="btn" href="demo.html">Try the water simulator <span>→</span></a></div><div class="photo-stage"><img src="water.webp" alt="A technician holding a water meter on a pond bank" fetchpriority="high"><div class="swim">
+<iframe id="shoal" src="scene.htm" sandbox="allow-scripts" title="Decorative swimming koi" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Pause page animations" title="Pause page animations" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div></div></section><section class="wrap field-example">
+<div><p class="kicker">Water alerts · Example</p><h2>A low reading<br>or <i>an old one?</i></h2><p>At 06:30, Cage A1 has a new oxygen reading below its example limit. A2 has no fresh sample. A manager can request a follow-up test at A1 and check the A2 station separately. Each farm sets its own limits and freshness window.</p><a class="under" href="demo.html">Simulate low oxygen and cloudy water →</a></div>
+<dl><div><dt>Example oxygen minimum</dt><dd>5 mg/L</dd></div><div><dt>A1 · sampled at 06:29</dt><dd>4.6 mg/L</dd></div><div><dt>A2 · last sample yesterday</dt><dd>Stale</dd></div></dl></section>
+<section class="wrap chapter"><div><p class="kicker">Monitoring</p><h2>What the team<br><i>can see.</i></h2></div><div class="rows"><article><span>01</span><div><h3>Water quality</h3><p>Compare water temperature, dissolved oxygen, pH and turbidity, a measure of cloudiness. Add transparency, ammonia, nitrite, nitrate, salinity and conductivity when the equipment or sampling routine supports them.</p></div></article>
+<article><span>02</span><div><h3>Thresholds and freshness</h3><p>Set limits and a freshness window for each cage or pond. A stale sample and a recent out-of-range result call for different checks. Check the last measurement and the first recorded breach. Log a follow-up sample so the next shift can see what changed.</p></div></article>
+<article><span>03</span><div><h3>Weather at the farm</h3><p>Set the farm location and fetch the forecast. Check the forecast time, rainfall, temperature and wind alongside recorded conditions. Air temperature and water temperature have separate sources.</p></div></article>
+<article><span>04</span><div><h3>Fish observations</h3><p>Record location, estimated count and behaviour from a field check, camera or sonar gateway. Counts from a device remain observations. The number of fish left depends on stocking, deaths and catches. <a class="under" href="fish.html">How to track fish growth →</a></p></div></article></div></section><section class="wrap instruments-detail"><p class="kicker">Fisheries 360 / Proposed equipment</p><h2>From sensor to <i>site.</i></h2>
+<img src="system.webp" loading="lazy" alt="Illustration of the CageNode, Edge Gateway and AI Fish Scanner">
+<details open><summary>CageNode · Water sampling</summary><p>The proposed rail mount combines a solar panel, battery, ESP32-S3 controller, RS485 interface and local flash storage. A submerged optical oxygen and temperature probe can be paired with pH, conductivity and depth sensors. Each unit sends measurements over LoRa.</p></details>
+<details><summary>Edge Gateway · Site communications</summary><p>The site design pairs a Raspberry Pi 5 or Compute Module 5 with a LoRa concentrator and SSD. Local processing and buffering are intended to continue during outages. Backhaul options include 4G LTE, Wi-Fi and Ethernet.</p></details>
+<details><summary>AI Fish Scanner · Underwater observations</summary><p>The concept uses two synchronised underwater cameras, lighting and onboard processing to estimate counts, length and activity in the scan zone. A side mount, winch or portable kit lets teams revisit individual cages. Check estimates against manual samples.</p></details>
+<p>Concept specifications from the Fisheries 360 product design. Hardware performance, field coverage and detection accuracy have not been verified here.</p></section>
+<section class="tint"><div class="wrap paths"><div><p class="kicker">Hardware integration</p><h2>Where a reading <i>comes from.</i></h2></div><div><h3>Sensor → Gateway → Farm</h3><p>Register a gateway for the farm and cage or pond, issue its private token and map the sensor fields and units. Send a test payload and check the measurement time, calibration and last contact.</p><p>The local service accepts JSON over HTTP. An MQTT adapter is available. Proprietary instruments, Modbus and LoRaWAN devices need a compatible bridge or driver. The simulator never controls physical equipment.</p><a href="guide.html#setup" class="under">Read the setup checklist →</a></div></div></section>
+<section class="end"><div class="wrap"><div><p class="kicker">Interactive demo</p><h2>Watch the <i>water.</i></h2><p>Follow a full water alert cycle in 28 seconds. No sign-in required.</p></div><a class="btn light" href="demo.html">Run simulation <span>↗</span></a></div></section>
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="index.html" aria-label="Fisheries 360 home"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Fish farm software for daily work, water checks and accounts.</p></div>
+<div><b>Explore</b><a href="features.html">All features</a><a href="operations.html">Farm management</a><a href="fish.html">Fish monitoring</a><a href="water.html">Water & sensors</a><a href="business.html">Purchases & sales</a><a href="reports.html">Farm reports</a></div>
+<div><b>Tools</b><a href="demo.html">Water simulator</a><a href="operations.html#estimate">Catch calculator</a><a href="business.html#cost">Feed cost calculator</a><a href="operations.html#volume">Cage calculator</a></div>
+<div><b>Getting started</b><a href="guide.html#setup">Setup checklist</a><a href="access.html">Staff & permissions</a><a href="guide.html#questions">Common questions</a><a href="http://localhost:3600/#overview">Open local app ↗</a></div></div>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustrative farm imagery · Sample data in demos</span><a href="#main">Back to top ↑</a></div></div></footer>
+</body></html>
