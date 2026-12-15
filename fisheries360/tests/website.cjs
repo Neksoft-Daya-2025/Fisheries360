@@ -5,16 +5,20 @@ const path = require("node:path");
 const root = path.join(__dirname,"..","website");
 const read = file => fs.readFileSync(path.join(root,file),"utf8");
 const pages = fs.readdirSync(root).filter(file=>file.endsWith(".html") && file!=="cages.html");
-assert.equal(pages.length,10);
+assert.equal(pages.length,20);
 assert(read("cages.html").includes('content="0; url=operations.html#volume"'));
 for(const page of pages){
   const html=read(page);
-  assert(html.includes('href="features.html"'));
+  const nl=page.startsWith("nl-");
+  const counterpart=nl?page.slice(3):"nl-"+page;
+  assert(html.includes('href="'+(nl?"nl-":"")+'features.html"'));
+  assert(html.includes('hreflang="'+(nl?"en":"nl")+'" href="'+counterpart+'"'));
+  assert(html.includes('Neksoft Consultancy B.V.') && html.includes('tel:+31648217892'));
   assert(!html.includes('href="cages.html'));
   assert(fs.readFileSync(path.join(root,"..","src","website.rs"),"utf8").includes('include_bytes!("../website/'+page+'")'));
   assert.equal(html.match(/<h1>/g)?.length,1);
   for(const [,target] of html.matchAll(/(?:href|src)="([^"]+)"/g)){
-    if(target==="http://localhost:3600/#overview")continue;
+    if(target==="/app#overview"||target==="tel:+31648217892")continue;
     const [file,fragment]=target.split("#");
     assert(fs.existsSync(path.join(root,file||page)),page+" links to "+target);
     if(fragment)assert(read(file||page).includes('id="'+fragment+'"'),target);
@@ -48,7 +52,9 @@ function mount(page,selected="#calculator"){
   const scene=elements["#shoal"]||elements["#surface"];
   Object.assign(scene,{
     contentWindow:{postMessage:payload=>messages.push(payload)},
-    clientWidth:320,clientHeight:160,addEventListener(){}
+    clientWidth:320,clientHeight:160,style:{},dataset:{src:"scene.htm"},
+    hasAttribute(key){return key in this},
+    addEventListener(type,fn){if(type==="load")this.load=fn}
   });
   const scenes=[{dataset:{step:"3"},setAttribute(){}}];
   const locations=["cage","pond"].map(location=>({dataset:{location},setAttribute(){}}));
@@ -56,17 +62,24 @@ function mount(page,selected="#calculator"){
   const ctx={
     Date:class extends Date {static now(){return now;}},
     innerHeight:800,scrollY:0,requestAnimationFrame:fn=>fn(),
-    document:{documentElement:{scrollHeight:4800,addEventListener(){},classList:{toggle(key,on){if(on)flags.add(key);else flags.delete(key)}}},querySelector:k=>elements[k],querySelectorAll:key=>key==="[data-step]"?scenes:key==="[data-location]"?locations:key==="[data-unit]"?units:[],addEventListener(){}},
-    location:{},window:{matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener(){}},
+    document:{documentElement:{lang:page.startsWith("nl-")?"nl":"en",scrollHeight:4800,addEventListener(){},classList:{toggle(key,on){if(on)flags.add(key);else flags.delete(key)}}},querySelector:k=>elements[k],querySelectorAll:key=>key==="[data-step]"?scenes:key==="[data-location]"?locations:key==="[data-unit]"?units:[],addEventListener(){}},
+    location:{},window:{matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener(type,fn){if(type==="scroll")ctx.syncAfterScroll=fn}},
     clearInterval(){ctx.tick=null},setInterval(fn,ms){ctx.tick=()=>{now+=ms;fn();}}
   };
   vm.runInNewContext(read("site.js"),ctx);
+  if(elements["#surface"]){
+    assert.equal(scene.src,undefined);
+    ctx.scrollY=420;
+    ctx.syncAfterScroll();
+  }
+  assert.equal(scene.src,"scene.htm");
+  scene.load();
   return {elements,output,fields,ctx,scenes,locations,messages,flags,units};
 }
 for(const page of pages){
   const {elements,messages,flags}=mount(page.slice(0,-5));
   const toggle=elements["#motion-toggle"];
-  assert.equal(!!messages.at(-1).compact,page!=="index.html");
+  assert.equal(!!messages.at(-1).compact,!page.endsWith("index.html"));
   assert.equal(messages.at(-1).paused,false);
   toggle.onclick();
   assert.equal(messages.at(-1).paused,true);
@@ -75,6 +88,12 @@ for(const page of pages){
   assert.equal(messages.at(-1).paused,false);
   assert(!flags.has("motion-off"));
 }
+assert.match(mount("nl-operations").output.textContent,/1.600 vissen · 1.200 kg · ₹210.000 bruto-omzet/);
+assert.match(mount("nl-business").output.textContent,/₹63 per kg groei/);
+assert.match(mount("nl-operations","#volume-form").output.textContent,/0,0036 ha per kooi/);
+const dutchDemo=mount("nl-demo");
+dutchDemo.scenes[0].onclick();
+assert.equal(dutchDemo.elements["#status"].textContent,"Weinig zuurstof");
 const home=mount("index");
 assert.match(home.elements["#catch-example"].textContent,/1,200 kg/);
 home.units[1].click();
