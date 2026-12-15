@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulatie voor kooien en vijvers | Fisheries 360</title>
+<meta name="description" content="Volg elke twee seconden de gesimuleerde watermetingen en zie hoe waarschuwingen voor zuurstoftekort en troebelheid weer verdwijnen.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Simulatie voor kooien en vijvers | Fisheries 360">
+<meta property="og:description" content="Volg elke twee seconden de gesimuleerde watermetingen en zie hoe waarschuwingen voor zuurstoftekort en troebelheid weer verdwijnen.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+<link rel="alternate" hreflang="en" href="demo.html">
+<link rel="alternate" hreflang="nl" href="nl-demo.html">
+</head>
+<body class="demo">
+<a class="skip" href="#main">Naar de inhoud</a>
+<header><div class="wrap top"><a class="brand" href="nl-index.html" aria-label="Fisheries 360 startpagina"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Hoofdnavigatie">
+<a href="nl-features.html">Alle functies</a>
+<a href="nl-operations.html">Kwekerijbeheer</a>
+<a href="nl-water.html">Water en sensoren</a>
+<a href="nl-business.html">Bedrijfsvoering</a>
+<a href="nl-guide.html">Aan de slag</a>
+<a class="mobile" href="/app#overview">Open app ↗</a><a class="menu-demo" href="nl-demo.html">Probeer demo</a></nav>
+<div class="languages" role="group" aria-label="Taal"><a lang="en" hreflang="en" href="demo.html" aria-label="English" title="English">EN</a><a lang="nl" hreflang="nl" href="nl-demo.html" aria-label="Nederlands" title="Nederlands" aria-current="true">NL</a></div><div class="entry"><a class="desktop" href="/app#overview">Open app ↗</a><a class="btn" href="nl-operations.html#estimate">Vangst berekenen <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap lab"><div class="labhead"><div><p class="kicker">Bhopal · Demokwekerij</p><h1>Water <i>in beeld.</i></h1></div><p>Kies een kooi of vijver. Elke twee seconden zie je nieuwe metingen. Je kunt ook direct naar een waarschuwing springen. De cyclus van 28 seconden herhaalt zich tot je stopt. De demo gebruikt voorbeeldgegevens en stuurt geen apparatuur aan.</p></div>
+<div class="units pick" role="group" aria-label="Simulatielocatie"><button data-location="cage" aria-pressed="true">Vierkante kooi</button><button data-location="pond" aria-pressed="false">Vijver</button></div><div class="console"><div class="station"><div><small>MEETSTATION 01</small><h3 id="station-name">Kooi A1 · Rohu</h3></div><div class="swim">
+<iframe id="shoal" data-src="scene.htm" sandbox="allow-scripts" title="Zwemmende koi ter decoratie" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Animaties pauzeren" title="Animaties pauzeren" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div><div class="actions"><button id="pause">Pauze</button><button id="restart">Opnieuw</button><button id="stop">Stop</button></div></div>
+<div id="meters"></div><div class="status"><span id="status" role="status">Simulatie voorbereiden</span><span id="clock"></span></div>
+<div class="scenes"><button data-step="0">Normaal</button><button data-step="3">Weinig zuurstof</button><button data-step="6">Twee meldingen</button><button data-step="11">Herstel</button></div></div>
+<noscript>Schakel JavaScript in om de watersimulatie te starten.</noscript>
+<div class="explain"><h2>Wat <i>is er veranderd?</i></h2><div><p>Na 6 seconden daalt het gehalte opgeloste zuurstof onder de demogrens van 5 mg/L. Na 12 seconden stijgt de troebelheid boven 40 NTU. Het zuurstofgehalte herstelt als eerste. De tweede melding blijft staan tot ook de troebelheid weer binnen de grens valt.</p><p>Op de kwekerij kan het team de locatie en het meettijdstip controleren en een vervolgmeting vastleggen. De grenswaarden hier zijn voorbeelden voor de simulatie.</p><a class="under" href="nl-water.html">Bekijk sensoraansluitingen →</a></div></div></section>
+
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="nl-index.html" aria-label="Fisheries 360 startpagina"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Software voor de dagelijkse rondes, watercontroles en administratie van je viskwekerij.</p></div>
+<div><b>Ontdek</b><a href="nl-features.html">Alle functies</a><a href="nl-operations.html">Kwekerijbeheer</a><a href="nl-fish.html">Vismonitoring</a><a href="nl-water.html">Water en sensoren</a><a href="nl-business.html">Inkoop en verkoop</a><a href="nl-reports.html">Bedrijfsrapporten</a></div>
+<div><b>Hulpmiddelen</b><a href="nl-demo.html">Watersimulator</a><a href="nl-operations.html#estimate">Vangst berekenen</a><a href="nl-business.html#cost">Voerkosten berekenen</a><a href="nl-operations.html#volume">Kooivolume berekenen</a></div>
+<div><b>Aan de slag</b><a href="nl-guide.html#setup">Startchecklist</a><a href="nl-access.html">Medewerkers en rechten</a><a href="nl-guide.html#questions">Veelgestelde vragen</a><a href="/app#overview">Open app ↗</a></div></div>
+<address class="publisher">
+<svg viewBox="0 0 144 62" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+<circle cx="110" cy="16" r="10" fill="#ff883d" stroke="none"/>
+<path d="M9 46V25l12-11 12 11v21m0-1V19h5v-6h5V7h6v6h5v6h5v27m0-1V29l11-10 11 10v17M17 28v5m8-5v5m-8 5v6m8-6v6m17-21v6m8-6v6m-8 5v6m8-6v6m16-8v6m8-6v6M91 39h42l-6 7H98zM105 38V20l-10 15h10"/>
+<path d="M2 49q9-4 18 0t18 0t18 0t18 0t18 0t18 0t18 0t15 0M14 57h27m7 0h12m22 0h46"/></svg>
+<div><span>Een product van</span><strong>Neksoft Consultancy B.V.</strong></div>
+<div>Poësistraat 45<br>1321 HH Almere, Nederland</div>
+<a href="tel:+31648217892">+31 6 48217892</a>
+</address>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustratieve beelden van kwekerijen · Voorbeeldgegevens in demo’s</span><a href="#main">Terug naar boven ↑</a></div></div></footer>
+</body></html>

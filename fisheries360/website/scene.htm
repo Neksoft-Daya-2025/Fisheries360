@@ -61,8 +61,10 @@ function tick(now){
   tx+=((p?mx*2-1:0)-tx)*k;ty+=((p?my*2-1:0)-ty)*k;
   presence+=((p?1:0)-presence)*(1-Math.exp(-speed*6));
   if(!video.paused&&video.readyState>=2&&drawWater)drawWater(now/1000);
-  if(renderFish)renderFish(dt,boost);
-  if(!still()&&(renderFish||(state.pond&&state.fade<1)))request();
+  const showFish=state.compact||state.fade>0;
+  if(renderFish&&showFish)renderFish(dt,boost);
+  else document.querySelector("#fish").style.opacity="0";
+  if(!still()&&((renderFish&&showFish)||(state.pond&&state.fade<1)))request();
 }
 function ripple(){
   const canvas=document.querySelector("#lens"),gl=canvas.getContext("webgl",{alpha:true});
@@ -113,7 +115,7 @@ async function koi(){
   ]);
   const model=await new GLTFLoader().loadAsync("https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261104_151843_47d87652-1c40-465c-b0d6-cd94c22a9d3e.glb");
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
   const world=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,100),rig=new T.Group();
   camera.position.z=10;
   const env=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
@@ -160,7 +162,7 @@ async function koi(){
     // Reveal the koi as the hero photograph fades, leaving inner pages unchanged.
     const reveal=state.compact?1:Math.min(1,state.fade*2);
     canvas.style.opacity=String(reveal*reveal*(3-2*reveal)*(1-.69*state.fade));
-    if(renderer.getPixelRatio()!==Math.min(devicePixelRatio,2))renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    if(renderer.getPixelRatio()!==Math.min(devicePixelRatio,1.5))renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     if(w!==canvas.clientWidth||h!==canvas.clientHeight){
       w=canvas.clientWidth;h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
     }

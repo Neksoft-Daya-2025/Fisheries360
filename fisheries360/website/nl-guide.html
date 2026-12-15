@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Start met je viskwekerij | Fisheries 360</title>
+<meta name="description" content="Maak een checklist voor je eerste dag met een vijver, vierkante kooi of tank. Probeer de waterdemo of log in om je kwekerij in te richten.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Start met je viskwekerij | Fisheries 360">
+<meta property="og:description" content="Maak een checklist voor je eerste dag met een vijver, vierkante kooi of tank. Probeer de waterdemo of log in om je kwekerij in te richten.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+<link rel="alternate" hreflang="en" href="guide.html">
+<link rel="alternate" hreflang="nl" href="nl-guide.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Naar de inhoud</a>
+<header><div class="wrap top"><a class="brand" href="nl-index.html" aria-label="Fisheries 360 startpagina"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Hoofdnavigatie">
+<a href="nl-features.html">Alle functies</a>
+<a href="nl-operations.html">Kwekerijbeheer</a>
+<a href="nl-water.html">Water en sensoren</a>
+<a href="nl-business.html">Bedrijfsvoering</a>
+<a href="nl-guide.html" aria-current="page">Aan de slag</a>
+<a class="mobile" href="/app#overview">Open app ↗</a><a class="menu-demo" href="nl-demo.html">Probeer demo</a></nav>
+<div class="languages" role="group" aria-label="Taal"><a lang="en" hreflang="en" href="guide.html" aria-label="English" title="English">EN</a><a lang="nl" hreflang="nl" href="nl-guide.html" aria-label="Nederlands" title="Nederlands" aria-current="true">NL</a></div><div class="entry"><a class="desktop" href="/app#overview">Open app ↗</a><a class="btn" href="nl-demo.html">Probeer demo <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap start-layout" id="setup">
+<div class="start-intro">
+<p class="kicker">Aan de slag · Fisheries 360</p>
+<h1>Je eerste<br><i>kweekplan.</i></h1>
+<p class="lead">Kies waar je vis kweekt en hoe je het water controleert. Je krijgt een korte checklist voor de eerste dag.</p>
+<div class="start-links"><a href="nl-demo.html">Probeer de waterdemo <span>↗</span><small>Bekijk voorbeeldmetingen zonder in te loggen.</small></a>
+<a href="/app#overview">Sluit je aan bij je team <span>→</span><small>Log in met het account van je beheerder.</small></a></div>
+<div class="swim">
+<iframe id="shoal" data-src="scene.htm" sandbox="allow-scripts" title="Zwemmende koi ter decoratie" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Animaties pauzeren" title="Animaties pauzeren" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div>
+</div>
+<div class="start-card" id="start-card" data-start-guide>
+<div class="start-bar"><span id="start-step">Stap 1 van 3</span><button type="button" id="start-reset" hidden>Opnieuw beginnen</button></div>
+<progress id="start-progress" max="3" value="1" aria-label="Installatiestap"></progress>
+<div data-stage="1">
+<h2 tabindex="-1">Waar kweek je vis?</h2>
+<p>Kies één locatie om te beginnen. In de app kun je er meer toevoegen.</p>
+<div class="start-choices">
+<button data-system="pond"><img src="ponds.webp" alt=""><span>Aarden vijver<small>Gebruik de wateroppervlakte van de vijver.</small></span>→</button>
+<button data-system="cage"><img src="cages.webp" alt=""><span>Vierkante kooi<small>Registreer elke netkooi afzonderlijk.</small></span>→</button>
+<button data-system="tank"><img src="water.webp" alt=""><span>Tank<small>Volg elke tank apart.</small></span>→</button>
+</div>
+</div>
+<div data-stage="2" hidden>
+<h2 tabindex="-1">Wat wil je bijhouden?</h2>
+<label class="start-species">Eerste vissoort<select id="start-fish"><option>Rohu</option><option>Catla</option><option>Tilapia</option><option value="Another species">Andere soort</option><option value="Still deciding">Nog niet gekozen</option></select></label>
+<fieldset><legend>Hoe controleer je het water?</legend>
+<label><input type="radio" name="water-method" value="manual" checked>Handmatig of met een testset</label>
+<label><input type="radio" name="water-method" value="sensor">Met aangesloten sensoren</label>
+</fieldset>
+<div class="start-buttons"><button data-back>← Terug</button><button id="start-next" class="btn">Toon mijn checklist →</button></div>
+</div>
+<div data-stage="3" hidden>
+<h2 tabindex="-1">Checklist voor je eerste dag</h2>
+<p id="start-summary"></p>
+<div class="checks">
+<label><input type="checkbox" id="prep-farm"><span>Houd de naam, locatie en waterbron van je kwekerij bij de hand.</span></label>
+<label><input type="checkbox" id="prep-system"><span></span></label>
+<label><input type="checkbox" id="prep-fish"><span></span></label>
+<label><input type="checkbox" id="prep-water"><span></span></label>
+</div>
+<div class="start-bar"><span id="progress" role="status"></span><a id="start-help" href="nl-water.html">Watergids ↗</a></div>
+<p class="start-handoff">Log in en kies je eigen kwekerij voordat je gegevens invoert. Kies in <b>Set up your farm</b> eerst <b>Add farm details</b> en daarna <b>Start a fish cycle</b>. Je kunt deze lijst later afmaken.</p>
+<div class="start-buttons"><button data-back>← Terug</button><a id="start-app" class="btn" href="/app#overview">Kwekerij instellen →</a></div>
+</div>
+<p class="start-foot" id="start-save">Je keuzes en voortgang blijven in deze browser. Alleen gegevens die je in de app opslaat, komen in de administratie van je kwekerij.</p>
+<noscript>Schakel JavaScript in voor de checklist of <a href="/app#overview">open de app</a>.</noscript>
+</div></section>
+<section class="wrap field-example">
+<div><p class="kicker">Ploegoverdracht · Voorbeeld</p><h2>Klopt de voorraad<br><i>na de eerste voerbeurt?</i></h2><p>Vanochtend waren er tien zakken van 20 kg. Na een voerbeurt van 12 kg hoort er nog 188 kg op voorraad te zijn. Vergelijk dit met de volle zakken en het losse voer. Zoek verschillen vóór de ploegwissel uit.</p><a class="under" href="nl-access.html">Bepaal wie elke ronde vastlegt →</a></div>
+<dl><div><dt>Beginvoorraad</dt><dd>200 kg</dd></div><div><dt>Gevoerd in kooi A1</dt><dd>−12 kg</dd></div><div><dt>Verwachte voorraad</dt><dd>188 kg</dd></div></dl></section>
+<section class="wrap paths" id="questions"><div><p class="kicker">Veelgestelde vragen</p><h2>Voor je <i>begint.</i></h2></div><div><details><summary>Hoe registreer ik een vierkante kooi?</summary><p>Maak voor elke kooi een aparte vijver aan met een eigen naam. Vul de oppervlakte in hectare in. Noteer de netmaten op je kweekplan en gebruik de <a class="under" href="nl-operations.html#volume">rekenhulp voor kooivolume</a> om in kubieke meters te rekenen.</p></details><details><summary>Kan ik zonder sensoren beginnen?</summary><p>Ja. Voer watermetingen handmatig in met de kooi- of vijvercode en het meettijdstip. Je kunt later een gateway registreren.</p></details>
+<details><summary>Welke vissen kan ik registreren?</summary><p>Geef elke partij een vissoort. Rohu, catla en tilapia zijn voorbeelden uit de demo. Je kwekerij bepaalt zelf doelen en grenswaarden.</p></details>
+<details><summary>Hoe worden vissen geteld?</summary><p>Het register begint met het aantal uitgezette vissen en trekt sterfte en vangsten daarvan af. Camera- en sonartellingen zijn schattingen ter vergelijking.</p></details>
+<details><summary>Werkt het systeem offline?</summary><p>Als je al bent ingelogd, kan het apparaat voer, sterfte, groei en watermetingen tijdelijk bewaren. Maak opnieuw verbinding met hetzelfde account en dezelfde kwekerij om te synchroniseren. Controleer afgewezen invoer in Review. Voor inloggen en actuele voorraadcontrole is verbinding met de server nodig.</p></details>
+<details><summary>Hoe krijg ik een account?</summary><p>Vraag je beheerder een account te maken en je kwekerij toe te wijzen. Vraag zo nodig rechten om een kwekerij in te richten. Je kunt de <a class="under" href="nl-demo.html">waterdemo</a> zonder account proberen.</p></details>
+<details><summary>Wat betekent ‘harvest’ in het ERP?</summary><p>Dit is een vangst uit een kooi of vijver met uitgezette vis. Bij een deelvangst blijven er vissen in de partij. De laatste vangst sluit de cyclus af.</p></details></div></section>
+<section class="end"><div class="wrap"><div><p class="kicker">Interactieve demo</p><h2>Volg de <i>waterkwaliteit.</i></h2><p>Bekijk in 28 seconden hoe een watermelding ontstaat en verdwijnt. Inloggen hoeft niet.</p></div><a class="btn light" href="nl-demo.html">Start simulatie <span>↗</span></a></div></section>
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="nl-index.html" aria-label="Fisheries 360 startpagina"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Software voor de dagelijkse rondes, watercontroles en administratie van je viskwekerij.</p></div>
+<div><b>Ontdek</b><a href="nl-features.html">Alle functies</a><a href="nl-operations.html">Kwekerijbeheer</a><a href="nl-fish.html">Vismonitoring</a><a href="nl-water.html">Water en sensoren</a><a href="nl-business.html">Inkoop en verkoop</a><a href="nl-reports.html">Bedrijfsrapporten</a></div>
+<div><b>Hulpmiddelen</b><a href="nl-demo.html">Watersimulator</a><a href="nl-operations.html#estimate">Vangst berekenen</a><a href="nl-business.html#cost">Voerkosten berekenen</a><a href="nl-operations.html#volume">Kooivolume berekenen</a></div>
+<div><b>Aan de slag</b><a href="nl-guide.html#setup">Startchecklist</a><a href="nl-access.html">Medewerkers en rechten</a><a href="nl-guide.html#questions">Veelgestelde vragen</a><a href="/app#overview">Open app ↗</a></div></div>
+<address class="publisher">
+<svg viewBox="0 0 144 62" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+<circle cx="110" cy="16" r="10" fill="#ff883d" stroke="none"/>
+<path d="M9 46V25l12-11 12 11v21m0-1V19h5v-6h5V7h6v6h5v6h5v27m0-1V29l11-10 11 10v17M17 28v5m8-5v5m-8 5v6m8-6v6m17-21v6m8-6v6m-8 5v6m8-6v6m16-8v6m8-6v6M91 39h42l-6 7H98zM105 38V20l-10 15h10"/>
+<path d="M2 49q9-4 18 0t18 0t18 0t18 0t18 0t18 0t18 0t15 0M14 57h27m7 0h12m22 0h46"/></svg>
+<div><span>Een product van</span><strong>Neksoft Consultancy B.V.</strong></div>
+<div>Poësistraat 45<br>1321 HH Almere, Nederland</div>
+<a href="tel:+31648217892">+31 6 48217892</a>
+</address>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustratieve beelden van kwekerijen · Voorbeeldgegevens in demo’s</span><a href="#main">Terug naar boven ↑</a></div></div></footer>
+</body></html>

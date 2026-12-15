@@ -3,6 +3,16 @@ use axum::{extract::Path, http::{header, StatusCode}, response::{IntoResponse, R
 // Explicit allowlist keeps the public website separate from the authenticated workspace.
 pub async fn asset(Path(name): Path<String>) -> Response {
     let (mime, bytes): (&str, &'static [u8]) = match name.as_str() {
+        "nl-access.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-access.html")),
+        "nl-business.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-business.html")),
+        "nl-demo.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-demo.html")),
+        "nl-features.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-features.html")),
+        "nl-fish.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-fish.html")),
+        "nl-guide.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-guide.html")),
+        "nl-index.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-index.html")),
+        "nl-operations.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-operations.html")),
+        "nl-reports.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-reports.html")),
+        "nl-water.html" => ("text/html; charset=utf-8", include_bytes!("../website/nl-water.html")),
         "features.html" => ("text/html; charset=utf-8", include_bytes!("../website/features.html")),
         "fish.html" => ("text/html; charset=utf-8", include_bytes!("../website/fish.html")),
         "reports.html" => ("text/html; charset=utf-8", include_bytes!("../website/reports.html")),

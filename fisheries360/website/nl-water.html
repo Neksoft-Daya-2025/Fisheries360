@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waterkwaliteit en IoT | Fisheries 360</title>
+<meta name="description" content="Sluit meetstations aan, bekijk het weer en herken verouderde metingen. Lees hoe camera- en sonarschattingen in Fisheries 360 terechtkomen.">
+<meta name="theme-color" content="#073c36">
+<meta property="og:title" content="Waterkwaliteit en IoT | Fisheries 360">
+<meta property="og:description" content="Sluit meetstations aan, bekijk het weer en herken verouderde metingen. Lees hoe camera- en sonarschattingen in Fisheries 360 terechtkomen.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+<link rel="alternate" hreflang="en" href="water.html">
+<link rel="alternate" hreflang="nl" href="nl-water.html">
+</head>
+<body class="water">
+<a class="skip" href="#main">Naar de inhoud</a>
+<header><div class="wrap top"><a class="brand" href="nl-index.html" aria-label="Fisheries 360 startpagina"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a>
+<nav id="links" aria-label="Hoofdnavigatie">
+<a href="nl-features.html">Alle functies</a>
+<a href="nl-operations.html">Kwekerijbeheer</a>
+<a href="nl-water.html" aria-current="page">Water en sensoren</a>
+<a href="nl-business.html">Bedrijfsvoering</a>
+<a href="nl-guide.html">Aan de slag</a>
+<a class="mobile" href="/app#overview">Open app ↗</a><a class="menu-demo" href="nl-demo.html">Probeer demo</a></nav>
+<div class="languages" role="group" aria-label="Taal"><a lang="en" hreflang="en" href="water.html" aria-label="English" title="English">EN</a><a lang="nl" hreflang="nl" href="nl-water.html" aria-label="Nederlands" title="Nederlands" aria-current="true">NL</a></div><div class="entry"><a class="desktop" href="/app#overview">Open app ↗</a><a class="btn" href="nl-demo.html">Probeer demo <span aria-hidden="true">→</span></a></div>
+<button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><span></span><span></span></button></div></header>
+<main id="main">
+<section class="wrap intro"><div><p class="kicker">Water en sensoren</p><h1>Welke meetwaarde<br><i>veranderde?</i></h1><p class="lead">Bij een verandering zie je om welke kooi of vijver het gaat, wanneer de meting plaatsvond en of het station nog gegevens stuurt. Voer tests handmatig in of koppel een geschikte gateway.</p><a class="btn" href="nl-demo.html">Probeer de watersimulator <span>→</span></a></div><div class="photo-stage"><img src="water.webp" alt="Een technicus met een watermeter aan de vijverrand" fetchpriority="high"><div class="swim">
+<iframe id="shoal" data-src="scene.htm" sandbox="allow-scripts" title="Zwemmende koi ter decoratie" tabindex="-1" aria-hidden="true"></iframe>
+<button type="button" id="motion-toggle" aria-label="Animaties pauzeren" title="Animaties pauzeren" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play-symbol" d="M6 3l15 9-15 9z"/></svg></button></div></div></section><section class="wrap field-example">
+<div><p class="kicker">Watermeldingen · Voorbeeld</p><h2>Een lage waarde<br>of <i>een oude meting?</i></h2><p>Om 06.30 uur heeft kooi A1 een nieuwe zuurstofmeting onder de voorbeeldgrens. Voor A2 ontbreekt een recente meting. De beheerder kan bij A1 opnieuw laten meten en het station bij A2 apart controleren. Elke kwekerij bepaalt zelf de grenswaarden en de maximale leeftijd van metingen.</p><a class="under" href="nl-demo.html">Simuleer zuurstoftekort en troebel water →</a></div>
+<dl><div><dt>Voorbeeld van een zuurstofondergrens</dt><dd>5 mg/L</dd></div><div><dt>A1 · gemeten om 06.29 uur</dt><dd>4,6 mg/L</dd></div><div><dt>A2 · laatste meting gisteren</dt><dd>Verouderd</dd></div></dl></section>
+<section class="wrap chapter"><div><p class="kicker">Bewaking</p><h2>Wat het team<br><i>kan zien.</i></h2></div><div class="rows"><article><span>01</span><div><h3>Waterkwaliteit</h3><p>Vergelijk watertemperatuur, opgeloste zuurstof, pH en troebelheid. Voeg doorzicht, ammoniak, nitriet, nitraat, zoutgehalte en geleidbaarheid toe als je apparatuur of meetmethode dat toelaat.</p></div></article>
+<article><span>02</span><div><h3>Grenswaarden en actualiteit</h3><p>Stel per kooi of vijver grenzen en een maximale meetleeftijd in. Een oude meting vraagt om een andere controle dan een recente afwijking. Bekijk de laatste meting en de eerste overschrijding. Registreer een vervolgmeting voor de volgende ploeg.</p></div></article>
+<article><span>03</span><div><h3>Weer op de kwekerij</h3><p>Stel de locatie in en haal de weersverwachting op. Vergelijk het tijdstip van de voorspelling, neerslag, temperatuur en wind met lokale waarnemingen. De lucht- en watertemperatuur hebben elk een eigen bron.</p></div></article>
+<article><span>04</span><div><h3>Viswaarnemingen</h3><p>Leg locatie, geschat aantal en gedrag vast via een eigen waarneming, camera of sonargateway. Apparaattellingen blijven schattingen. De visstand wordt berekend uit uitzet, sterfte en vangst. <a class="under" href="nl-fish.html">Zo volg je de groei van vissen →</a></p></div></article></div></section><section class="wrap instruments-detail"><p class="kicker">Fisheries 360 / Voorgestelde apparatuur</p><h2>Van sensor tot <i>kwekerij.</i></h2>
+<img src="system.webp" loading="lazy" alt="Illustratie van de CageNode, Edge Gateway en AI Fish Scanner">
+<details open><summary>CageNode · Watermetingen</summary><p>Het ontwerp voor montage aan de reling combineert een zonnepaneel, accu, ESP32-S3-controller, RS485-interface en lokaal flashgeheugen. De onderwatersonde voor optische zuurstofmeting en temperatuur kan worden aangevuld met sensoren voor pH, geleidbaarheid en diepte. Elke module verstuurt metingen via LoRa.</p></details>
+<details><summary>Edge Gateway · Communicatie op locatie</summary><p>Het ontwerp combineert een Raspberry Pi 5 of Compute Module 5 met een LoRa-concentrator en SSD. Lokale verwerking en tijdelijke opslag moeten bij verbindingsverlies blijven werken. Voor de verbinding zijn 4G LTE, wifi en ethernet voorzien.</p></details>
+<details><summary>AI Fish Scanner · Onderwaterwaarnemingen</summary><p>Het ontwerp gebruikt twee gesynchroniseerde onderwatercamera’s, verlichting en lokale beeldverwerking om aantallen, lengte en activiteit in het meetgebied te schatten. Met een zijsteun, lier of draagbare set kan het team dezelfde kooi opnieuw meten. Vergelijk de schattingen met handmatige steekproeven.</p></details>
+<p>Dit zijn voorlopige specificaties uit het ontwerp van Fisheries 360. De prestaties, dekking op locatie en detectienauwkeurigheid zijn hier nog niet geverifieerd.</p></section>
+<section class="tint"><div class="wrap paths"><div><p class="kicker">Apparatuur aansluiten</p><h2>Waar een meting <i>vandaan komt.</i></h2></div><div><h3>Sensor → Gateway → Kwekerij</h3><p>Registreer een gateway voor de kwekerij en kooi of vijver. Maak een geheim toegangstoken aan en koppel de sensorvelden en eenheden. Stuur een testbericht en controleer het meettijdstip, de kalibratie en het laatste contact.</p><p>De lokale dienst ontvangt JSON via HTTP. Er is een MQTT-adapter beschikbaar. Voor merkspecifieke instrumenten, Modbus en LoRaWAN is een geschikte koppeling of driver nodig. De simulator stuurt nooit fysieke apparatuur aan.</p><a href="nl-guide.html#setup" class="under">Bekijk de startchecklist →</a></div></div></section>
+<section class="end"><div class="wrap"><div><p class="kicker">Interactieve demo</p><h2>Volg de <i>waterkwaliteit.</i></h2><p>Bekijk in 28 seconden hoe een watermelding ontstaat en verdwijnt. Inloggen hoeft niet.</p></div><a class="btn light" href="nl-demo.html">Start simulatie <span>↗</span></a></div></section>
+</main>
+<footer><div class="wrap"><div class="footgrid"><div><a class="brand" href="nl-index.html" aria-label="Fisheries 360 startpagina"><img src="mark.svg" alt="" width="49" height="37">Fisheries<span>360</span></a><p>Software voor de dagelijkse rondes, watercontroles en administratie van je viskwekerij.</p></div>
+<div><b>Ontdek</b><a href="nl-features.html">Alle functies</a><a href="nl-operations.html">Kwekerijbeheer</a><a href="nl-fish.html">Vismonitoring</a><a href="nl-water.html">Water en sensoren</a><a href="nl-business.html">Inkoop en verkoop</a><a href="nl-reports.html">Bedrijfsrapporten</a></div>
+<div><b>Hulpmiddelen</b><a href="nl-demo.html">Watersimulator</a><a href="nl-operations.html#estimate">Vangst berekenen</a><a href="nl-business.html#cost">Voerkosten berekenen</a><a href="nl-operations.html#volume">Kooivolume berekenen</a></div>
+<div><b>Aan de slag</b><a href="nl-guide.html#setup">Startchecklist</a><a href="nl-access.html">Medewerkers en rechten</a><a href="nl-guide.html#questions">Veelgestelde vragen</a><a href="/app#overview">Open app ↗</a></div></div>
+<address class="publisher">
+<svg viewBox="0 0 144 62" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+<circle cx="110" cy="16" r="10" fill="#ff883d" stroke="none"/>
+<path d="M9 46V25l12-11 12 11v21m0-1V19h5v-6h5V7h6v6h5v6h5v27m0-1V29l11-10 11 10v17M17 28v5m8-5v5m-8 5v6m8-6v6m17-21v6m8-6v6m-8 5v6m8-6v6m16-8v6m8-6v6M91 39h42l-6 7H98zM105 38V20l-10 15h10"/>
+<path d="M2 49q9-4 18 0t18 0t18 0t18 0t18 0t18 0t18 0t15 0M14 57h27m7 0h12m22 0h46"/></svg>
+<div><span>Een product van</span><strong>Neksoft Consultancy B.V.</strong></div>
+<div>Poësistraat 45<br>1321 HH Almere, Nederland</div>
+<a href="tel:+31648217892">+31 6 48217892</a>
+</address>
+<div class="legal"><span>© 2026 Fisheries 360</span><span>Illustratieve beelden van kwekerijen · Voorbeeldgegevens in demo’s</span><a href="#main">Terug naar boven ↑</a></div></div></footer>
+</body></html>
