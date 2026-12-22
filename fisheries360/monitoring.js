@@ -513,20 +513,15 @@ function stopWaterPreview() {
 }
 function waterPreviewPanel() {
   if (!data.demo || !["production.create","devices.read","devices.create"].every(hasPermission)) return "";
-  const unitIds = new Set(list("ponds").map(p => p.id));
-  const devices = list("devices").filter(d => unitIds.has(d.pondId) && ["HTTP gateway","MQTT adapter"].includes(d.protocol));
-  if (!devices.length) {
-    const setup = unitIds.size
-      ? '<a href="#iot">Connect an HTTP or MQTT gateway</a> to a registered unit to start the simulation.'
-      : '<a href="#ponds">Register a culture unit</a> before setting up a simulation gateway.';
-    return `<section class="card water-preview"><h2>Fish radar simulation</h2><p>${setup}</p></section>`;
-  }
+  const registered = new Set(list("ponds").map(p => p.id));
+  const devices = list("devices").filter(d => registered.has(d.pondId) && ["HTTP gateway","MQTT adapter"].includes(d.protocol));
+  if (!devices.length) return "";
   return `<section class="card water-preview" id="water-preview" aria-label="IoT simulation">
     <div class="preview-controls">
-      <h2>${smartIcon("signal")} Fish radar &amp; water simulation</h2>
+      <h2>${smartIcon("signal")} IoT simulation</h2>
       <select aria-label="Simulation gateway" id="preview-device">${devices.map(d =>
         `<option value="${esc(d.id)}">${esc(referenceName("ponds",d.pondId))} · ${esc(d.name)}</option>`).join("")}</select>
-      <button id="preview-play" class="primary" aria-controls="preview-body" aria-expanded="false">Start simulation</button>
+      <button id="preview-play" aria-expanded="false" aria-controls="preview-body" class="primary">Start simulation</button>
       <button id="preview-stop" hidden>Stop</button>
     </div>
     <div id="preview-body" hidden>

@@ -81,7 +81,7 @@ function weatherStrip(){
   return `<a class="bi-weather" href="#weather">Farm weather · ${cur?`${esc(snap.locationName)} · ${num(cur.temperature_2m)} °C${rain!=null?` · ${num(rain)} mm rain today`:""}${snap.stale?" · Cached":""}`:"View forecast and settings"}</a>`;
 }
 async function updateForecast(force=false){
-  if(!user||!["weather","overview"].includes(current())||!canReadModule("weather")||document.hidden&&!force)return;
+  if(!user||!["weather","farmTools"].includes(current())||!canReadModule("weather")||document.hidden&&!force)return;
   const setting=list("weatherSettings").at(-1),farm=selectedFarm,actor=user.id;
   const key=JSON.stringify([actor,farm,setting?.id]);
   if(key!==forecastKey){
@@ -106,7 +106,7 @@ async function updateForecast(force=false){
       if(current()==="weather"&&view){
         view.outerHTML=weatherContent();
         document.querySelector("#fetch-weather")?.addEventListener("click",()=>updateForecast(true));
-      }else if(current()==="overview"){
+      }else if(current()==="farmTools"){
         const strip=document.querySelector(".bi-weather");
         if(strip)strip.outerHTML=weatherStrip();
       }

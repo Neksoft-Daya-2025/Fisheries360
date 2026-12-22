@@ -767,7 +767,7 @@ def flows(pages, exe, directory, environment):
     p = visit("operator","overview")
     if "--capture" in sys.argv:
         p.screenshot(path="data/qa/home-"+("phone" if mobile else "desktop")+".png")
-    p.click("#overview-tools > summary")
+    p = visit("operator","farmTools")
     p.click('.unit-board a[href="#ponds"]')
     p.locator(".unit-card").filter(has_text="East cage").click()
     p.click('[data-log="readings"]')

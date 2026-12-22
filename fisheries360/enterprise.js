@@ -120,6 +120,7 @@ function hasPermission(permission) {
   return Array.isArray(p) && (p.includes("*") || p.includes(permission));
 }
 function canReadModule(k) {
+ if(k==="farmTools")return canReadModule("overview");
   if(k==="catchDesk")return hasPermission("production.read")&&hasPermission("sales.read");
  if(["monitoring","fishMonitoring"].includes(k))return hasPermission("production.read");
  if(k==="weather")return hasPermission("production.read")&&hasPermission("devices.read");
@@ -249,6 +250,7 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+ if(k==="farmTools")return weatherStrip()+renewalReminders()+roleHome()+farmBoard(false);
   if(k==="supplierDesk"||k==="customerDesk")return partnerDesk(k);
   if(k==="reportDesk")return '<section class="panel bi supply business" id="report-desk" aria-live="polite">Loading farm comparisons…</section>';
   if(k==="biosecurity"||k==="serviceBoard")return carePage(k);
