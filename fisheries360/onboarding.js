@@ -14,11 +14,98 @@ function fishArt(species){
  return `<svg class="fish-art ${tilapia?'fish-tilapia':catla?'fish-catla':'fish-rohu'}" viewBox="0 0 240 130" aria-hidden="true" focusable="false"><circle cx="181" cy="25" r="5" class="fish-bubble"/><circle cx="204" cy="45" r="3" class="fish-bubble"/><path class="fish-tail" d="m65 66-37-29 6 29-6 29 37-29Z"/><path class="fish-body" d="M55 66c22-${catla?'52':'37'} 98-${catla?'54':'39'} 153 0-55 ${catla?'52':'37'}-131 ${catla?'50':'37'}-153 0Z"/><path class="fish-fin" d="m97 42 21-23 22 23M111 87l21 23 19-27"/><path class="fish-gill" d="M162 43c-13 13-13 31 0 45"/><circle class="fish-eye" cx="184" cy="59" r="4"/><path class="fish-mouth" d="m203 66-9 4"/>${tilapia?'<path class="fish-stripes" d="m85 43 7 42m19-49 4 58m20-57-2 56"/>':''}<path class="fish-water" d="M25 118q25-10 50 0t50 0t50 0t50 0"/></svg>`;
 }
 function fishPlanStatus(r){if(r.withdrawalUntil&&r.withdrawalUntil>today())return 'Withdrawal hold';if(!r.planned)return 'Set a harvest target';if(!r.sampled)return 'Needs a growth sample';if(r.currentWeight>=r.targetWeight)return 'Target size sampled';if(r.targetDate<today())return 'Review harvest target';return 'Growing toward target'}
-function harvestCards(){return `<div class="fish-cycle-grid">${harvestRows.map(r=>{
+function fishIndicators(r,b,records,day){
+ const days=(to,from)=>(Date.parse(to)-Date.parse(from))/86400000;
+ const through=kind=>records(kind).filter(x=>x.batchId===r.batchId&&x.date>=b.date&&x.date<=r.weightDate);
+ const sum=(rows,key)=>rows.reduce((n,x)=>n+x[key],0);
+ const harvests=through("harvests"),feeding=through("feed"),feed=sum(feeding,"quantity");
+ const sampleCount=b.stock-sum(through("mortality"),"count")-sum(harvests,"count");
+ const netKg=(sampleCount*r.currentWeight-b.stock*b.initialWeight)/1000+sum(harvests,"weight");
+ const elapsed=days(r.weightDate,b.date);
+ const measured=r.sampled&&elapsed>0;
+ const survival=b.stock>0?(r.liveCount+r.harvestedCount)*100/b.stock:null;
+ return {
+  survival:survival>=0&&survival<=100?survival:null,
+  daily:measured?(r.currentWeight-b.initialWeight)/elapsed:null,
+  fcr:measured&&feed>0&&netKg>0&&sampleCount>=0?feed/netKg:null,
+  remaining:r.planned?days(r.targetDate,day):null,
+  feed,netKg,feedDays:new Set(feeding.map(x=>x.date)).size,elapsed
+ };
+}
+function fishCycles(){
+ const ponds=new Set(list("ponds").filter(p=>p.id&&p.name&&!p.archived&&!p.deleted).map(p=>p.id));
+ const batches=new Map(list("batches").map(b=>[b.id,b]));
+ return harvestRows.filter(r=>ponds.has(r.pondId)&&batches.get(r.batchId)?.pondId===r.pondId);
+}
+function fishNumber(value,suffix=""){
+ return Number.isFinite(value)?num(value)+suffix:"—";
+}
+function fishFacts(r){
+ const b=list("batches").find(b=>b.id===r.batchId);
+ const v=fishIndicators(r,b,list,today());
+ const days=v.remaining;
+ const target=!Number.isFinite(days)?"No target":days===0?"Today":`${num(Math.abs(days))} ${Math.abs(days)===1?"day":"days"} ${days<0?"past target":"left"}`;
+ const metrics=[
+  ["Ledger live fish",num(r.liveCount)],["Est. biomass",fishNumber(r.currentBiomassKg," kg")],
+  ["Survival",fishNumber(v.survival,"%")],["Daily gain",fishNumber(v.daily," g/day")],
+  ["Est. FCR · logged feed",fishNumber(v.fcr)],["Target date",r.planned?`${r.targetDate} · ${target}`:target]
+ ];
+ if(hasPermission("finance.read")&&r.planned)metrics.push(["Est. remaining gross",Number.isFinite(r.expectedGrossPaise)?money(r.expectedGrossPaise):"Not estimated"]);
+ return `<dl class="cycle-facts">${metrics.map(([key,value])=>`<div><dt>${key}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>`;
+}
+function fishPondStatus(pondId,alerts){
+ const issues=alerts.filter(a=>a.pond.id===pondId);
+ if(!issues.length)return "Review water →";
+ if(issues.every(a=>a.stale))return `${issues.length} stale water readings →`;
+ return `${issues.length} water ${issues.length===1?"alert":"alerts"} →`;
+
+}
+function showCycleProfile(id){
+ if(!hasPermission("production.read"))return;
+ const r=fishCycles().find(row=>row.batchId===id);
+ if(!r)return;
+ const p=list("ponds").find(x=>x.id===r.pondId),b=list("batches").find(x=>x.id===id);
+ const v=fishIndicators(r,b,list,today());
+ const observations=list("fishObservations").filter(o=>o.pondId===p.id&&o.batchId===id).sort((a,b)=>measurementTime(b)-measurementTime(a));
+ const samples=list("samples").filter(x=>x.batchId===id&&x.date<=r.weightDate).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)));
+ const water=waterMetrics.slice(0,4).map(([key,label,unit])=>{
+  const s=metricState(p,key);
+  return `<div><dt>${esc(label)}</dt><dd>${fishNumber(s.value," "+unit)}</dd><small>${esc(s.status)}${s.stale&&s.problem?" · "+esc(s.problem):""}</small>${s.r?`<small>${esc(readingSource(s.r))} · ${esc(waterStamp(s.r))}</small>`:""}</div>`;
+ }).join("");
+ const other=list("batches").filter(x=>x.pondId===p.id&&!x.closed&&x.id!==id&&liveCount(x)>0);
+ const sheet=fieldSheet(`${r.species} · ${p.name}`,`<div class="cycle-profile">
+  <p>${esc(b.name)} · ${esc(r.stage||"Stage not recorded")} · ${fishNumber(p.area," ha")}</p>
+  <strong>${esc(fishPlanStatus(r))}${r.withdrawalUntil&&r.withdrawalUntil>today()?` · until ${esc(r.withdrawalUntil)}`:""}</strong>
+  ${fishFacts(r)}
+  <h3>Stock & growth</h3>
+  <p>${num(b.stock)} stocked on ${esc(b.date)} · ${num(sumBy("mortality","batchId",id,"count"))} losses · ${num(r.harvestedCount)} harvested</p>
+  <p>${num(b.initialWeight)} g at stocking → ${num(r.currentWeight)} g on ${esc(r.weightDate)}${r.planned?` · Goal ${num(r.targetWeight)} g`:""}</p>
+  ${samples.length?`<details><summary>Growth samples · ${samples.length}</summary>${samples.map(x=>`<p>${esc(x.date)} · ${num(x.averageWeight)} g</p>`).join("")}</details>`:"<p>No growth samples. Biomass uses initial weight.</p>"}
+  <p>Feed through ${esc(r.weightDate)} · ${num(v.feed)} kg logged on ${num(v.feedDays)} days. Incomplete logs can understate FCR.</p>
+  <details><summary>How these estimates work</summary>
+  <p>Biomass uses the ledger count and last average weight. Survival includes fish harvested alive. Daily gain is the average per fish since stocking.</p>
+  <p>Feed conversion ratio (FCR) uses logged feed divided by net biomass gained through the sample date, including harvested weight. Missing samples, no recorded feed or no positive gain leave FCR blank.</p>
+  ${hasPermission("finance.read")?"<p>Estimated gross uses the plan’s price and remaining output before costs and taxes.</p>":""}</details>
+  <h3>Pond water</h3>
+  <p>${other.length?num(other.length+1)+" active batches":"1 active batch"} · ${num(other.reduce((total,x)=>total+liveCount(x),r.liveCount))} live fish across this pond</p><dl class="cycle-facts">${water}</dl>
+  <a href="#monitoring" data-cycle-water>View water history →</a>
+  <h3>Latest batch observation</h3>
+  <p>${observations.length?esc([waterStamp(observations[0]),observations[0].method,observations[0].behaviour,observations[0].demo?"Demo":""].filter(Boolean).join(" · ")):"No observation linked to this batch."}</p>
+  ${other.length?`<p>Other active batches here · ${other.map(x=>esc(x.name)).join(", ")}</p>`:""}
+  <a href="#fishMonitoring">Fish health & detection →</a></div>`);
+ sheet.querySelectorAll("a").forEach(a=>a.onclick=()=>{
+  if(a.hasAttribute("data-cycle-water"))selectCycleWater(p.id);
+  sheet.close();
+ });
+}
+function selectCycleWater(id){
+ monitoringPond=id;monitorMetric="temperature";waterContext().mode="Recorded";
+}
+function harvestCards(){const alerts=waterAlerts();return `<div class="fish-cycle-grid">${fishCycles().map(r=>{
  const status=fishPlanStatus(r),progress=r.planned?Math.min(100,Math.max(0,Number(r.currentWeight)/Number(r.targetWeight)*100)):0;
- return `<article class="fish-cycle-card"><div class="fish-cycle-top"><div><small>${esc(referenceName('ponds',r.pondId))}</small><h3>${esc(r.species)}</h3><p>${esc(r.stage||'Life stage not recorded')}</p></div>${fishArt(r.species)}</div><div class="fish-cycle-body">${badge(status,['Withdrawal hold','Needs a growth sample','Review harvest target','Set a harvest target'].includes(status)?'warn':'neutral')}${r.survivalCapApplied?'<p class="fish-plan-warning">Recorded losses have already reduced this target. Output is capped at ledger live fish.</p>':''}<button class="fish-water-link" data-fish-water="${esc(r.pondId)}">${(()=>{const pond=list('ponds').find(p=>p.id===r.pondId);if(!pond)return 'Review pond water';const alerts=waterAlerts().filter(a=>a.pond.id===pond.id);return alerts.length?`${alerts.length} water alerts →`:(data.demo?'Demo water scenario →':'Review latest water checks →')})()}</button><div class="fish-size"><div><small>${esc(r.weightSource)}</small><strong>${num(r.currentWeight)} <span>g</span></strong></div><span class="size-arrow" aria-hidden="true">→</span><div><small>Harvest size goal</small><strong>${r.planned?num(r.targetWeight):'—'} <span>g</span></strong></div></div>${r.planned?`<div class="size-track" role="img" aria-label="${Math.round(progress)} percent of target average size"><span style="width:${progress}%"></span></div><p class="fish-sample-note">${esc(r.weightDate)} · sampled / initial size, not a harvest certification</p><div class="fish-yield"><span>Expected remaining harvest</span><strong>${num(r.saleBasis==='Per fish'?r.expectedCount:r.expectedKg)} <small>${r.saleBasis==='Per fish'?'fish':'kg'}</small></strong>${r.saleBasis==='Per fish'?`<small>≈ ${num(r.expectedKg)} kg at target size</small>`:''}<small>Lower scenario: ${num(r.downsideKg)} kg · ${num(r.downsideCount)} fish</small></div><div class="fish-cycle-meta"><span>Target date<strong>${esc(r.targetDate)}</strong></span><span>Ledger live fish<strong>${num(r.liveCount)}</strong></span></div>`:`<p class="subtitle">Choose a harvest size, survival assumption and buyer so this cycle has a clear destination.</p>`}<div class="fish-cycle-actions">${canWrite('samples')?`<button class="text-button" data-fish-sample="${esc(r.batchId)}">Record growth</button>`:''}${canWrite('speciesPlans')?`<button class="text-button" data-fish-plan="${esc(r.batchId)}">${r.planned?'Review plan':'Set harvest goal'}</button>`:''}</div></div></article>`;
+ return `<article class="fish-cycle-card"><div class="fish-cycle-top"><div><small>${esc(referenceName('ponds',r.pondId))}</small><h3>${esc(r.species)}</h3><p>${esc(r.stage||'Life stage not recorded')}</p></div><button class="cycle-art-button" type="button" data-cycle-profile="${esc(r.batchId)}" aria-label="Open ${esc(r.species)} profile for ${esc(referenceName('ponds',r.pondId))}">${fishArt(r.species)}<span>Profile ↗</span></button></div><div class="fish-cycle-body">${badge(status,['Withdrawal hold','Needs a growth sample','Review harvest target','Set a harvest target'].includes(status)?'warn':'neutral')}${r.survivalCapApplied?'<p class="fish-plan-warning">Recorded losses have already reduced this target. Output is capped at ledger live fish.</p>':''}<button class="fish-water-link" data-fish-water="${esc(r.pondId)}">${fishPondStatus(r.pondId,alerts)}</button><div class="fish-size"><div><small>${esc(r.weightSource)}</small><strong>${num(r.currentWeight)} <span>g</span></strong></div><span class="size-arrow" aria-hidden="true">→</span><div><small>Harvest size goal</small><strong>${r.planned?num(r.targetWeight):'—'} <span>g</span></strong></div></div>${r.planned?`<div class="size-track" role="img" aria-label="${Math.round(progress)} percent of target average size"><span style="width:${progress}%"></span></div><p class="fish-sample-note">${esc(r.weightDate)} · sampled / initial size, not a harvest certification</p><div class="fish-yield"><span>Expected remaining harvest</span><strong>${num(r.saleBasis==='Per fish'?r.expectedCount:r.expectedKg)} <small>${r.saleBasis==='Per fish'?'fish':'kg'}</small></strong>${r.saleBasis==='Per fish'?`<small>≈ ${num(r.expectedKg)} kg at target size</small>`:''}<small>Lower scenario: ${num(r.downsideKg)} kg · ${num(r.downsideCount)} fish</small></div>`:`<p class="subtitle">Choose a harvest size, survival assumption and buyer so this cycle has a clear destination.</p>`}${fishFacts(r)}<div class="fish-cycle-actions">${canWrite('samples')?`<button class="text-button" data-fish-sample="${esc(r.batchId)}">Record growth</button>`:''}${canWrite('speciesPlans')?`<button class="text-button" data-fish-plan="${esc(r.batchId)}">${r.planned?'Review plan':'Set harvest goal'}</button>`:''}</div></div></article>`;
  }).join('')}</div>`}
-function harvestHome(){if(!hasPermission('production.read'))return '';const planned=harvestRows.filter(r=>r.planned),byFish=planned.length>0&&planned.every(r=>r.saleBasis==='Per fish'),unit=byFish?'fish':'kg',expected=planned.reduce((n,r)=>n+Number(byFish?r.expectedCount:r.expectedKg),0),lower=planned.reduce((n,r)=>n+Number(byFish?r.downsideCount:r.downsideKg),0);return `<section class="harvest-hero notch-hero"><svg class="pond-contours" aria-hidden="true" viewBox="0 0 1000 210" preserveAspectRatio="none">${Array.from({length:14},(_,i)=>`<path d="M-20 ${145+i*8} Q180 ${70+i*14} 340 ${175+i*5} T650 ${118+i*9} T1040 ${80+i*11}"/>`).join("")}</svg><div class="harvest-hero-copy"><span class="harvest-eyebrow">HARVEST OUTLOOK</span><h2>Your fish. Your next harvest.</h2><p>Compare expected yield across your fish cycles.</p><div class="harvest-hero-actions">${current()==='harvestPlanner'?'<a href="#harvests">Harvest records →</a>':'<a href="#harvestPlanner">View harvest outlook →</a>'}${canReadModule('onboarding')?'<a href="#onboarding">Farm setup →</a>':''}</div></div><div class="harvest-total"><small>Expected remaining output</small><strong>${planned.length?num(expected):'—'} <span>${unit}</span></strong><span>${planned.length?`Lower scenario ${num(lower)} ${unit} · ${planned.length} planned cycles`:'Add a fish cycle and a harvest plan to start.'}</span><small>Estimated yield based on your plans</small></div></section>${harvestRows.length?harvestCards():`<section class="panel fish-empty">${fishArt('Rohu')}<div><h2>Let’s meet your first fish cycle</h2><p class="subtitle">Start with the species, the pond and the fish actually stocked. Then give the cycle a harvest goal.</p><a class="text-button" href="#onboarding">Start farm setup →</a></div></section>`}`}
+function harvestHome(){if(!hasPermission('production.read'))return '';const planned=fishCycles().filter(r=>r.planned),byFish=planned.length>0&&planned.every(r=>r.saleBasis==='Per fish'),unit=byFish?'fish':'kg',expected=planned.reduce((n,r)=>n+Number(byFish?r.expectedCount:r.expectedKg),0),lower=planned.reduce((n,r)=>n+Number(byFish?r.downsideCount:r.downsideKg),0);return `<section class="harvest-hero notch-hero"><svg class="pond-contours" aria-hidden="true" viewBox="0 0 1000 210" preserveAspectRatio="none">${Array.from({length:14},(_,i)=>`<path d="M-20 ${145+i*8} Q180 ${70+i*14} 340 ${175+i*5} T650 ${118+i*9} T1040 ${80+i*11}"/>`).join("")}</svg><div class="harvest-hero-copy"><span class="harvest-eyebrow">HARVEST OUTLOOK</span><h2>Your fish. Your next harvest.</h2><p>Compare expected yield across your fish cycles.</p><div class="harvest-hero-actions">${current()==='harvestPlanner'?'<a href="#harvests">Harvest records →</a>':'<a href="#harvestPlanner">View harvest outlook →</a>'}${canReadModule('onboarding')?'<a href="#onboarding">Farm setup →</a>':''}</div></div><div class="harvest-total"><small>Expected remaining output</small><strong>${planned.length?num(expected):'—'} <span>${unit}</span></strong><span>${planned.length?`Lower scenario ${num(lower)} ${unit} · ${planned.length} planned cycles`:'Add a fish cycle and a harvest plan to start.'}</span><small>Estimated yield based on your plans</small></div></section>${fishCycles().length?harvestCards():`<section class="panel fish-empty">${fishArt('Rohu')}<div><h2>Let’s meet your first fish cycle</h2><p class="subtitle">Start with the species, the pond and the fish actually stocked. Then give the cycle a harvest goal.</p><a class="text-button" href="#onboarding">Start farm setup →</a></div></section>`}`}
 function harvestContent(){return `${harvestHome()}<section class="panel"><h2>What the harvest assumptions mean</h2><p class="subtitle">Whole-cycle survival applies to the original stocking count. Recorded harvests are subtracted, and remaining output is capped at fish still alive in the stock ledger. The lower scenario uses your lower survival, weight and price assumptions.</p>${table(['Fish cycle','Actual harvested kg','Expected remaining fish','Expected remaining kg','Lower scenario kg','Remaining gross value','Selling basis','Buyer / assumptions'],harvestRows.map(r=>[esc(r.name),num(r.harvestedKg),r.planned?num(r.expectedCount):'No plan',r.planned?num(r.expectedKg):'No plan',r.planned?num(r.downsideKg):'No plan',Number.isFinite(r.expectedGrossPaise)?money(r.expectedGrossPaise):'Not estimated / restricted',esc(r.saleBasis||'—'),esc(r.marketNotes||'Set buyer assumptions')]))}<p class="chart-caption">Gross value is a scenario before selling costs and taxes, not booked revenue or profit. Growth samples represent a sample; water conditions, mortality, feed, weather, buyers and treatment withdrawal can change the outcome. Record actual harvests separately.</p></section>`}
 function setupButton(kind,label){return canWrite(kind)?`<button class="primary" data-setup-open="${kind}">${esc(label)}</button>`:''}
 function onboardingContent(){
@@ -40,11 +127,12 @@ function openPlanningForm(kind,batchId){
 }
 async function setupProgress(action,step){if(requestPending)return;requestPending=true;try{onboardingData=await api('/api/onboarding','POST',{action,currentStep:step,expectedVersion:onboardingData.version});if(action==='dismiss')location.hash='#overview';if(action==='finish')toast(data.demo?'Demo walkthrough complete. Your harvest outlook is ready to explore.':'Basic setup records complete. Continue checking your fish and water.')}catch(error){toast(error.message);if(error.status===409){try{onboardingData=await api('/api/onboarding')}catch{toast('Could not refresh setup progress. Try Refresh before saving again.')}}}finally{requestPending=false;render()}}
 function bindOnboarding(){
+ document.querySelectorAll('[data-cycle-profile]').forEach(b=>b.onclick=()=>showCycleProfile(b.dataset.cycleProfile));
  document.querySelectorAll('[data-setup-step]').forEach(b=>b.onclick=()=>setupProgress('progress',Number(b.dataset.setupStep)));
  document.querySelectorAll('[data-setup-action]').forEach(b=>b.onclick=()=>setupProgress(b.dataset.setupAction,onboardingData.currentStep));
  document.querySelectorAll('[data-setup-open]').forEach(b=>b.onclick=()=>openPlanningForm(b.dataset.setupOpen));
  document.querySelectorAll('[data-start-cycle]').forEach(b=>b.onclick=startFishCycle);
- document.querySelectorAll('[data-fish-water]').forEach(b=>b.onclick=()=>{monitoringPond=b.dataset.fishWater;location.hash='#monitoring'});
+ document.querySelectorAll('[data-fish-water]').forEach(b=>b.onclick=()=>{selectCycleWater(b.dataset.fishWater);location.hash='#monitoring'});
  document.querySelectorAll('[data-fish-plan]').forEach(b=>b.onclick=()=>openPlanningForm('speciesPlans',b.dataset.fishPlan));
  document.querySelectorAll('[data-fish-sample]').forEach(b=>b.onclick=()=>openPlanningForm('samples',b.dataset.fishSample));
 }

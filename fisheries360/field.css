@@ -439,3 +439,25 @@
  .wm-monitor .wm-card strong{font-size:21px}
 }
 @media(max-width:360px){.wm-section .wm-tiles{grid-template-columns:minmax(0,1fr)}}
+
+/* Fish-cycle details share the original pastel card and field sheet. */
+.shell .fish-cycle-top .cycle-art-button{display:grid;justify-items:center;gap:0;flex:0 0 43%;min-width:0;min-height:44px;height:auto;padding:0;background:transparent;border:0;color:#205764;box-shadow:none;font-size:12px;font-weight:600}
+.shell .cycle-art-button .fish-art{display:block;width:100%;max-width:100%;height:70px}
+.shell .cycle-art-button:hover span{text-decoration:underline}
+.shell .cycle-art-button:focus-visible{outline:2px solid #006c71;outline-offset:3px}
+.cycle-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:16px 0 8px}
+.cycle-facts div{min-width:0;overflow-wrap:anywhere}
+.cycle-facts div:last-child:nth-child(odd){grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cycle-facts dt,.cycle-facts small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.cycle-facts dd{margin:3px 0 0;color:var(--text);font-weight:600;font-size:14px;line-height:1.35}
+#field-sheet:has(.cycle-profile){width:min(570px,96vw);max-height:88dvh;overscroll-behavior:contain;overflow-wrap:anywhere}
+#field-sheet:has(.cycle-profile) .section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;position:sticky;top:-20px;background:var(--surface);padding:10px 0;z-index:1}
+.cycle-profile h3{font-size:16px;border-top:1px solid var(--line);padding-top:16px;margin:16px 0 8px}
+.cycle-profile p{color:var(--muted);font-size:13px;line-height:1.5;margin:8px 0}
+.cycle-profile summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--accent)}
+@media(max-width:600px){
+ #field-sheet:has(.cycle-profile){width:100%}
+ .cycle-facts{gap:12px}
+ .shell .fish-cycle-top .cycle-art-button{flex-basis:40%}
+ .shell .cycle-art-button .fish-art{height:60px}
+}
