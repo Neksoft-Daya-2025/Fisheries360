@@ -553,7 +553,14 @@ function money(value) {
     maximumFractionDigits: 2,
   }).format((Number(value) || 0) / 100);
 }
+function unitTypeLabel(unit) {
+  return ["Pond", "Square cage", "Tank"].includes(unit.unitType) ? unit.unitType : "Type not set";
+}
 function list(k) {
+  if (k === "ponds" && Array.isArray(data?.ponds)) {
+    return data.ponds.filter(p => typeof p?.id === "string" && p.id.trim() &&
+      typeof p.name === "string" && p.name.trim() && !p.reversed && !p.archived && !p.deleted);
+  }
   return Array.isArray(data?.[k]) ? data[k].filter((r) => !r.reversed) : [];
 }
 function referenceName(source, id) {
@@ -589,7 +596,7 @@ function outstanding(kind, r) {
 
 function valueFor(k, r, c) {
   if(k==="ponds" && c==="area")return Number(r.area).toLocaleString("en-IN",{maximumFractionDigits:6});
-  if(k==="ponds" && c==="unitType")return r.unitType||"Pond";
+  if(k==="ponds" && c==="unitType")return unitTypeLabel(r);
   const monitored=monitoringValue(k,r,c);if(monitored!==undefined)return monitored;
   const financial=financeValue(k,r,c);if(financial!==undefined)return financial;
   const commerce = commerceValue(k, r, c);
@@ -789,7 +796,8 @@ function dashboard() {
   if (!hasPermission("production.read")) {
     return `${roleHome()}${renewalReminders()}<section class="panel"><h2>Farm workspace</h2><div class="actions">${["tasks","inventory","iot","employees","reports","documents","myWorkspace"].filter(canReadModule).map(k => `<a class="text-button" href="#${k}">${esc(definitions[k]?.title || "Performance & reports")} →</a>`).join("")}</div></section>`;
   }
-  const active = list("batches").filter((b) => !b.closed && liveCount(b) > 0);
+  const unitIds = new Set(list("ponds").map(p => p.id));
+  const active = list("batches").filter(b => unitIds.has(b.pondId) && !b.closed && liveCount(b) > 0);
   const low = list("inventory").filter((i) => i.quantity < i.minimum);
   const oxygen = list("ponds")
     .map((p) => ({ pond: p, reading: latestReading(p) }))
@@ -804,10 +812,10 @@ function dashboard() {
       `${num(i.quantity)} ${i.unit} remaining. Reorder level ${num(i.minimum)}.`,
     ]),
   ];
-  return `${waterPreviewPanel()}${roleHome()}${renewalReminders()}${weatherStrip()}${farmBoard(false)}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered units`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").length),"Recorded across all ponds","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
+  return `${waterPreviewPanel()}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered units`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").filter(r => unitIds.has(r.pondId)).length),"Across registered units","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
     active.length
       ? table(
-          ["Batch / pond", "Live count", "Latest avg wt", "Recorded feed"],
+          ["Batch / unit", "Live count", "Latest avg wt", "Recorded feed"],
           active.map((b) => {
             const sample = list("samples")
               .filter((x) => x.batchId === b.id)
@@ -825,7 +833,7 @@ function dashboard() {
           }),
         )
       : '<div class="empty">Start a batch from Stocking & batches to track a new culture cycle.<br>Earlier pond and feed records remain available as legacy data.</div>'
-  }</section><section class="panel"><div class="section-head"><h2>Needs attention</h2><span class="count">${alerts.length} alerts</span></div>${alerts.length ? alerts.map((a) => `<div class="alert"><span class="alert-icon">!</span><div><strong>${esc(a[0])}</strong><p>${esc(a[1])}</p></div></div>`).join("") : '<p class="subtitle">No stock or oxygen alerts from recorded data.</p>'}<p class="chart-caption">${list("ponds").filter((p) => !latestReading(p)).length} ponds have no measured water readings. Connection freshness and calibration status are shown in Water & IoT monitor.</p></section></div><div class="${finance && audit ? "two-col" : ""}">${finance ? `<section class="panel"><div class="section-head"><h2>Farm accounts</h2><a class="text-button" href="#reports">Reports →</a></div><div class="account-grid"><div><small>Recorded revenue</small><strong>${money(s.income)}</strong></div><div><small>Posted expenses</small><strong>${money(s.costs)}</strong></div><div><small>Supplier payables</small><strong>${money(s.payable)}</strong></div><div><small>Cash / bank ledger</small><strong>${money(s.cash)}</strong></div></div><p class="chart-caption">All-time ledger figures; excludes legacy unvalued stock and statutory tax adjustments.</p></section>` : ""}${audit ? `<section class="panel"><div class="section-head"><h2>Recent activity</h2><a class="text-button" href="#audit">Audit trail →</a></div>${
+  }</section><section class="panel"><div class="section-head"><h2>Needs attention</h2><span class="count">${alerts.length} alerts</span></div>${alerts.length ? alerts.map((a) => `<div class="alert"><span class="alert-icon">!</span><div><strong>${esc(a[0])}</strong><p>${esc(a[1])}</p></div></div>`).join("") : '<p class="subtitle">No stock or oxygen alerts from recorded data.</p>'}<p class="chart-caption">${list("ponds").filter((p) => !latestReading(p)).length} registered units without water readings. Connection freshness and calibration status are shown in Water & IoT monitor.</p></section></div><div class="${finance && audit ? "two-col" : ""}">${finance ? `<section class="panel"><div class="section-head"><h2>Farm accounts</h2><a class="text-button" href="#reports">Reports →</a></div><div class="account-grid"><div><small>Recorded revenue</small><strong>${money(s.income)}</strong></div><div><small>Posted expenses</small><strong>${money(s.costs)}</strong></div><div><small>Supplier payables</small><strong>${money(s.payable)}</strong></div><div><small>Cash / bank ledger</small><strong>${money(s.cash)}</strong></div></div><p class="chart-caption">All-time ledger figures; excludes legacy unvalued stock and statutory tax adjustments.</p></section>` : ""}${audit ? `<section class="panel"><div class="section-head"><h2>Recent activity</h2><a class="text-button" href="#audit">Audit trail →</a></div>${
     list("audit")
       .slice(-4)
       .reverse()
@@ -835,7 +843,7 @@ function dashboard() {
       )
       .join("") ||
     '<p class="subtitle">Your farm activity will appear here.</p>'
-  }</section>` : ""}</div>${harvestHome()}`;
+  }</section>` : ""}</div>${harvestHome()}${renewalReminders()}${weatherStrip()}${roleHome()}${farmBoard(false)}`;
 }
 function reports() {
   const s = farmSummary(),

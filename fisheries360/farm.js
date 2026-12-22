@@ -53,11 +53,11 @@ function unitStock(p){
     count+=n;kg+=n*weight/1000;
     return `<li><strong>${esc(b.name)} · ${esc(b.species)}</strong> · ${num(n)} fish · ${num(weight)} g average · ${sample?"Sample "+esc(sample.date):"Stocking weight"}</li>`;
   });
-  return {batches,active,count,kg,lines,species:[...new Set(active.map(b=>b.species))].join(", ")||p.species};
+  return {batches,active,count,kg,lines,species:[...new Set(active.map(b=>b.species))].join(", ")||(active.length?"Species unknown":"No active batch")};
 }
 
 function farmBoard(full){
-  if(!canReadModule("ponds"))return "";
+  if(!canReadModule("ponds") || (!full && !list("ponds").length))return "";
   const alerts=waterAlerts(), rows=list("ponds").map(p=>{
     const issues=alerts.filter(a=>a.pond.id===p.id),isolated=unitIsolated(p.id);
     return {p,issues,isolated,stock:unitStock(p)};
@@ -66,13 +66,13 @@ function farmBoard(full){
   rows.sort((a,b)=>full?(a.p.layoutSlot||"~").localeCompare(b.p.layoutSlot||"~","en",{numeric:true}):Number(b.isolated)-Number(a.isolated)||b.issues.length-a.issues.length);
   let zone="";
   const cards=(full?rows:rows.slice(0,3)).map(({p,issues,isolated,stock})=>{
-    const type=p.unitType||"Pond",temp=metricState(p,"temperature"),oxygen=metricState(p,"oxygen");
+    const type=unitTypeLabel(p),temp=metricState(p,"temperature"),oxygen=metricState(p,"oxygen");
     const band=p.layoutSlot?.[0]||"Unplaced",group=full&&zone!==band;
     zone=band;
     const reading=(s,unit)=>s.r?num(s.value)+unit+(s.stale?" (old)":""):"—";
     return `${group?`<h3>${band==="Unplaced"?band:"Row "+esc(band)}</h3>`:""}
     <button type="button" class="unit-card" data-unit-id="${esc(p.id)}" data-type="${esc(type)}" data-alert="${isolated||issues.length>0}">
-      <span class="unit-line"><span class="unit-shape"></span>${esc(p.layoutSlot)} ${esc(type)}<small>${isolated?"Isolated":issues.length?issues.length+(issues.length===1?" alert":" alerts"):oxygen.r?"No alerts":"No oxygen data"}</small></span>
+      <span class="unit-line">${type==="Type not set"?"":'<span class="unit-shape"></span>'}${esc(p.layoutSlot)} ${esc(type)}<small>${isolated?"Isolated":issues.length?issues.length+(issues.length===1?" alert":" alerts"):oxygen.r?"No alerts":"No oxygen data"}</small></span>
       <strong>${esc(p.name)}</strong><span>${esc(stock.species)} · ${num(stock.count)} fish</span>
       <b>≈ ${num(stock.kg)} kg</b>
       <span>O₂ ${reading(oxygen," mg/L")} · Temp ${reading(temp," °C")}</span>
@@ -83,7 +83,7 @@ function farmBoard(full){
     <small>${rows.length} units · ≈ ${num(total)} kg estimated · ${flagged} flagged</small></div>
     ${full?"":`<a href="#ponds">View all ${rows.length} units →</a>`}</div>
     ${full&&target&&(target.farm!==selectedFarm||!rows.some(r=>r.p.id===target.id))?'<p role="alert">This label is unavailable for your current farm or account.</p>':""}
-    ${full?`<p>Positions follow row and number. Edit a unit to set its position, for example A1.</p><div class="unit-links" id="map-filter">${["All","Pond","Square cage","Tank","Alerts"].map((v,i)=>`<button aria-pressed="${i===0}">${v}</button>`).join("")}</div>`:""}
+    ${full?`<p>Positions follow row and number. Edit a unit to set its position, for example A1.</p><div class="unit-links" id="map-filter">${["All",...new Set(rows.map(({p})=>unitTypeLabel(p))),"Alerts"].map((v,i)=>`<button aria-pressed="${i===0}">${v}</button>`).join("")}</div>`:""}
     <div class="unit-grid">${cards}</div><p id="unit-empty" ${cards?"hidden":""}>${cards?"No matching units.":"No units yet. Add a pond, square cage or tank to begin."}</p>
     <small>Weight uses the latest sample or initial stocking weight. Open a unit for measurements and history.</small></section>`;
 }
@@ -99,7 +99,7 @@ function unitProfile(p){
   url.hash="ponds?"+new URLSearchParams({farm:selectedFarm,unit:p.id});
   const code=qrcode(0,"M");code.addData(url.href);code.make();
   const actions=fieldChoices().filter(k=>["readings","fieldRounds"].includes(k)||stock.active.length);
-  const sheet=fieldSheet(p.name,`<div class="unit-detail"><small>${esc(farms.find(f=>f.id===selectedFarm)?.name)} · ${esc(p.unitType||"Pond")} ${esc(p.layoutSlot)} · ${num(p.area*10000)} m²</small>
+  const sheet=fieldSheet(p.name,`<div class="unit-detail"><small>${esc(farms.find(f=>f.id===selectedFarm)?.name)} · ${esc(unitTypeLabel(p))} ${esc(p.layoutSlot)} · ${num(p.area*10000)} m²</small>
     <h3>${num(stock.count)} fish · ≈ ${num(stock.kg)} kg</h3><ul>${stock.lines.join("")||"<li>No active batches</li>"}</ul>
     ${plans.map(r=>`<p>${esc(r.species)} · Target ${esc(r.targetDate)} · ${num(r.targetWeight)} g · ${esc(fishPlanStatus(r))}</p>`).join("")}
     <div class="unit-links">${actions.map(k=>`<button data-log="${k}">${fieldKinds[k]}</button>`).join("")}
@@ -133,7 +133,7 @@ function unitProfile(p){
     }
   });
   sheet.querySelector("#unit-qr").onclick=()=>{
-    const label=fieldSheet("Scan with phone camera",`<div class="unit-label"><strong>${esc(farms.find(f=>f.id===selectedFarm)?.name)}</strong>${code.createSvgTag(5,20,"Unit QR code")}<h2>${esc(p.name)}</h2>${esc(p.unitType||"Pond")} · ${esc(p.layoutSlot)}<p>Fisheries 360 · Sign-in required</p></div><button id="print-label">Print label</button><button id="back-unit">Back to unit</button>`);
+    const label=fieldSheet("Scan with phone camera",`<div class="unit-label"><strong>${esc(farms.find(f=>f.id===selectedFarm)?.name)}</strong>${code.createSvgTag(5,20,"Unit QR code")}<h2>${esc(p.name)}</h2>${esc(unitTypeLabel(p))} · ${esc(p.layoutSlot)}<p>Fisheries 360 · Sign-in required</p></div><button id="print-label">Print label</button><button id="back-unit">Back to unit</button>`);
     label.querySelector("#print-label").onclick=()=>window.print();
     label.querySelector("#back-unit").onclick=()=>unitProfile(p);
   };

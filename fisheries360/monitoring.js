@@ -68,7 +68,7 @@ function monitoringSummary(){
     <a href="#monitoring" class="water-check ${alerts.length||stale?"check-warning":""}">
       <span class="round-symbol">${uiIcon("water")}</span>
       <span><strong>Water quality · ${num(alerts.length)} ${alerts.length===1?"alert":"alerts"}</strong>
-      <small>${list("ponds").length ? (stale ? num(stale)+(stale===1?" pond":" ponds")+" without fresh readings" : "Review oxygen, pH and turbidity") : "Add a pond to start monitoring"}</small></span>
+      <small>${list("ponds").length ? (stale ? num(stale)+(stale===1?" unit":" units")+" without fresh readings" : "Review oxygen, pH and turbidity") : "Register a unit to start monitoring"}</small></span>
       <span aria-hidden="true">→</span>
     </a>
     ${links.map(([key,icon,label,hint])=>`<a href="#${key}" class="round-link"><span class="round-symbol">${uiIcon(icon)}</span><span><strong>${label}</strong><small>${hint}</small></span></a>`).join("")}
@@ -87,7 +87,7 @@ function monitoringContent(k){
  if(k==='weather')return weatherContent();
  if(k==='fishMonitoring')return fishContent();
  const ponds=list('ponds'),p=ponds.find(p=>p.id===monitoringPond)||ponds[0];
- if(!p)return '<section class="panel"><h2>Water & IoT monitor</h2><p>Add a pond to start monitoring its water.</p><a href="#ponds">Ponds & tanks →</a></section>';
+ if(!p)return '<section class="panel"><h2>Water & IoT monitor</h2><p>Register a unit to start monitoring its water.</p><a href="#ponds">Ponds & tanks →</a></section>';
  const alerts=waterAlerts().filter(a=>a.pond.id===p.id),profile=pondProfile(p);
  return `<section class="panel"><div class="toolbar"><label>Pond <select id="monitor-pond">${ponds.map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label><button id="monitor-auto">${monitorAuto?'Auto-refresh: 60s':'Auto-refresh: off'}</button><a href="#readings">Record measurements →</a><a href="#monitoringProfiles">Configure limits →</a><a href="#waterActions">Cleaning & water care →</a></div><p class="subtitle">${esc(p.species)} · fresh for ${num(profile.staleMinutes||360)} minutes · each parameter shows its latest measurement.</p><div class="monitor-cards">${waterMetrics.map(([key,label,unit])=>{const s=metricState(p,key);return `<article class="monitor-card"><small>${esc(label)}</small><strong>${s.r?num(s.value):'—'} <span>${esc(unit)}</span></strong>${badge(s.status,s.problem||s.stale||!s.r?'warn':'')}${s.r?.demo ? '<small>Simulated reading</small>' : ''}<small>${s.r?esc(readingTime(s.r.measuredAt)||s.r.date):'Connect a sensor or record a test'}</small></article>`}).join('')}</div></section><section class="panel"><div class="section-head"><h2>Measurement history</h2><select id="monitor-metric">${waterMetrics.map(([key,l])=>`<option value="${key}" ${key===monitorMetric?'selected':''}>${esc(l)}</option>`).join('')}</select></div>${metricChart(p,monitorMetric)}</section><div class="two-col"><section class="panel"><h2>Water attention log</h2>${alerts.length?table(['Parameter','Latest status','Last value','Recorded breach since'],alerts.map(a=>[esc(a.label),esc(a.status+(a.stale&&a.problem?' · last reading '+a.problem:'')),a.r?`${num(a.value)} ${esc(a.unit)}`:'Not measured',esc(readingTime(a.since)||'—')])):'<p>No configured-limit breaches in the latest recorded data. Unmeasured parameters remain unknown.</p>'}<p class="chart-caption">Turbidity measures cloudiness. Clarity, colour and cleaning logs cannot confirm microbial or chemical safety. Review limits for species, life stage and test units. Breach start means the earliest consecutive recorded breach, not the exact physical onset.</p></section><section class="panel"><h2>Sensor calibration & follow-up</h2>${calibrationContent(p)}${table(['Water care','Follow-up','Finding'],list('waterActions').filter(a=>a.pondId===p.id).slice(-5).reverse().map(a=>[esc(a.activity),esc(a.followUpDate),esc(a.finding)]))}</section></div>`;
 }
@@ -513,14 +513,20 @@ function stopWaterPreview() {
 }
 function waterPreviewPanel() {
   if (!data.demo || !["production.create","devices.read","devices.create"].every(hasPermission)) return "";
-  const devices = list("devices").filter(d => ["HTTP gateway","MQTT adapter"].includes(d.protocol));
-  if (!devices.length) return "";
+  const unitIds = new Set(list("ponds").map(p => p.id));
+  const devices = list("devices").filter(d => unitIds.has(d.pondId) && ["HTTP gateway","MQTT adapter"].includes(d.protocol));
+  if (!devices.length) {
+    const setup = unitIds.size
+      ? '<a href="#iot">Connect an HTTP or MQTT gateway</a> to a registered unit to start the simulation.'
+      : '<a href="#ponds">Register a culture unit</a> before setting up a simulation gateway.';
+    return `<section class="card water-preview"><h2>Fish radar simulation</h2><p>${setup}</p></section>`;
+  }
   return `<section class="card water-preview" id="water-preview" aria-label="IoT simulation">
     <div class="preview-controls">
-      <h2>${smartIcon("signal")} IoT simulation</h2>
+      <h2>${smartIcon("signal")} Fish radar &amp; water simulation</h2>
       <select aria-label="Simulation gateway" id="preview-device">${devices.map(d =>
         `<option value="${esc(d.id)}">${esc(referenceName("ponds",d.pondId))} · ${esc(d.name)}</option>`).join("")}</select>
-      <button id="preview-play" class="primary">Start simulation</button>
+      <button id="preview-play" class="primary" aria-controls="preview-body" aria-expanded="false">Start simulation</button>
       <button id="preview-stop" hidden>Stop</button>
     </div>
     <div id="preview-body" hidden>
@@ -614,6 +620,7 @@ function bindWaterPreview() {
   function controls() {
     const active = !!waterPreview;
     stop.hidden = body.hidden = !active;
+    play.ariaExpanded = String(active);
     play.textContent = !active ? "Start simulation" : waterPreview.paused ? "Resume" : "Pause";
   }
   async function start(saved=null) {

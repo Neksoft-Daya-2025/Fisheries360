@@ -208,29 +208,22 @@ async function switchFarm(id) {
 const workspaceSections = [
   ["Daily work", [
     ["Farm overview","grid","overview"],
-    ["My farm · map","fish","ponds"],
     ["Water quality","water","monitoring"],
     ["Fish health","fish","fishMonitoring"],
-    ["Biosecurity","shield","biosecurity"],
-    ["Service board","settings","serviceBoard"],
     ["Weather","weather","weather"],
     ["IoT command centre","signal","iot"],
-    ["Alert centre","bell","incidents"],
-    ["Production insights","chart","insights"],
-    ["Shift handover","checklist","handover"],
-    ["Operations review","shield","oversight"],
     ["Tasks","checklist","tasks"],
     ["Approvals","document","documents"]
   ]],
   ["Farm operations", [
-    ["Round log","checklist","fieldRounds"],
-    ["Fish & production","fish","batches speciesPlans samples mortality"],
+    ["Rounds & shifts","checklist","fieldRounds handover oversight"],
+    ["Units & fish stock","fish","ponds batches speciesPlans samples mortality biosecurity"],
     ["Feed & treatments","box","feed treatments fishObservations"],
-    ["Water & weather logs","water","readings waterActions monitoringProfiles weatherReadings weatherSettings"],
+    ["Water & weather logs","water","readings incidents waterActions monitoringProfiles weatherReadings weatherSettings"],
     ["Sensors & gateways","signal","devices deviceProfiles sensorMappings calibrations"],
-    ["Catch planning","trend","harvestPlanner harvests"],
+    ["Catch planning","trend","harvestPlanner harvests insights"],
     ["Stockroom","box","stockDesk inventory stockAdjustments"],
-    ["Equipment","settings","assets maintenance depreciationSchedules depreciationEntries"]
+    ["Equipment","settings","assets serviceBoard maintenance depreciationSchedules depreciationEntries"]
   ]],
   ["Buying & selling", [
     ["Supplier relationships","users","supplierDesk"],
@@ -319,6 +312,7 @@ function nav(query = "") {
 }
 
 function allRecords(k) {
+  if (k === "ponds") return list(k);
   return k === "farms"
     ? farms
     : k === "users"
@@ -626,7 +620,7 @@ function openForm(k, id = null) {
         if (f.type === "select")
           return (
             label +
-            `<select id="f-${f.key}" name="${f.key}" ${k==="fieldRounds"?'required><option value="">Choose…</option>':'>'}${f.source.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
+            `<select id="f-${f.key}" name="${f.key}" ${(k==="fieldRounds"||f.key==="unitType")?'required><option value="">Choose…</option>':'>'}${f.source.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
           );
         return (
           label +
@@ -662,7 +656,7 @@ function openForm(k, id = null) {
         input.placeholder = "Leave empty to keep current password";
       } else
         input.value =
-          f.key === "unitType" ? editing.unitType||"Pond" : f.key === "dailyRate"
+          f.key === "unitType" ? editing.unitType||"" : f.key === "dailyRate"
             ? Number(editing.dailyRatePaise) / 100
             : (editing[f.key] ?? "");
     }
