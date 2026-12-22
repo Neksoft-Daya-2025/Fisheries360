@@ -249,6 +249,8 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+  if(k==="supplierDesk"||k==="customerDesk")return partnerDesk(k);
+  if(k==="reportDesk")return '<section class="panel bi supply business" id="report-desk" aria-live="polite">Loading farm comparisons…</section>';
   if(k==="biosecurity"||k==="serviceBoard")return carePage(k);
   if(k==="stockDesk"||k==="catchDesk")return supplyPage(k);
   if(k==="handover"||k==="oversight")return roundsPage(k);

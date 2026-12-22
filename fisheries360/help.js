@@ -9,6 +9,16 @@ Object.assign(definitions, {
 
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
+  "Partners and reporting": [
+    ["Supplier contacts","Keep the primary contact in Suppliers. Add other contacts, their responsibilities and purchase agreements to Supplier relationships.",
+      "Update or archive a contact when responsibilities change. Expand History to see earlier details and who changed them.","supplierDesk"],
+    ["Customer agreements","Record a reference, owner, effective date, expiry and reminder date for each agreement. Add notes after customer discussions.",
+      "Use Renew to extend an expiry or End contract to close it. The overview shows in-app reminders for open agreements. No message is sent externally.","customerDesk"],
+    ["Farm comparisons","Management reports show all posted income, expenses, profit or loss and cash balances for farms where you have finance access.",
+      "Switch between demo and live farms to see separate totals. Inter-farm transactions remain included. The comparison export requires permission at every listed farm.","reportDesk"],
+    ["Report schedules","Each farm has one shared schedule. Choose Daily, Weekly or Monthly. Starting today captures the current totals immediately. The next run is at midnight UTC.",
+      "A snapshot shows cumulative totals at capture time. The latest 24 are saved, including manual runs. Pause stops automatic captures. Reports stay inside the app.","reportDesk"]
+  ],
   "Fish health and service": [
     ["Screening","Plan a screening for a unit with a named owner and date. Log follow-up observations or finish with the result.",
       "Open Fish health for observations and trends. Record actual treatment and mortality separately. A screening is an operational record, not a diagnosis.","biosecurity"],
@@ -116,6 +126,11 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-22",title:"Partner relationships and management reports",items:[
+    ["Supplier agreements","Keep contact history and track upcoming and expired contracts.","supplierDesk"],
+    ["Customer agreements","Record conversations, renewals and changes of contact.","customerDesk"],
+    ["Management reports","Compare farms and schedule daily, weekly or monthly snapshots.","reportDesk"]
+  ]},
   {date:"2026-12-22",title:"Screenings and equipment service",items:[
     ["Biosecurity","Schedule checks, isolate units and document independent clearance after a recheck.","biosecurity"],
     ["Service board","Plan recurring work, escalate jobs and track parts and downtime.","serviceBoard"]

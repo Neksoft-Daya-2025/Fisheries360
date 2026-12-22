@@ -256,3 +256,172 @@ function bindCare(k){
   };
   paint();
 }
+
+Object.assign(permissionResource,{supplierDesk:"procurement",customerDesk:"sales",reportDesk:"finance"});
+for(const [key,title,description] of [
+  ["supplierDesk","Supplier relationships","Manage supplier contacts, purchasing agreements and renewal dates."],
+  ["customerDesk","Customer relationships","Track customer contacts, sales agreements and follow-up notes."],
+  ["reportDesk","Management reports","Compare farm finances and schedule snapshots for the selected farm."]
+]) definitions[key]={title,description,control:true,group:key==="reportDesk"?"Finance":"Buying & selling",icon:"▦"};
+
+function deskDownload(rows,name){
+  const csv=rows.map(row=>row.map(value=>{
+    const s=String(value??"");
+    return '"'+(typeof value==="string"&&/^\s*[=+@-]/.test(s)?"'":"")+s.replaceAll('"','""')+'"';
+  }).join(",")).join("\r\n");
+  download("\uFEFF"+csv,"text/csv;charset=utf-8",name+"-"+today()+".csv");
+}
+function partnerDesk(k){
+  const suppliers=k==="supplierDesk",register=suppliers?"suppliers":"customers";
+  return `<section class="panel bi supply business" id="partner-desk">
+    <div class="bi-tools"><label>Search<input type="search" id="partner-query" placeholder="Name or reference"></label>
+    <label>Contracts<select id="partner-state"><option>All</option><option>Renewal due</option><option>Expired</option><option>Active</option><option>Upcoming</option><option>No open contracts</option></select></label>
+    ${canWrite(k)?`<button id="partner-new">Add ${suppliers?"supplier":"customer"}</button>`:""}
+    ${canExport(k)?'<button id="partner-csv">Export selection</button>':""}</div>
+    <div class="unit-links">${[register,...(suppliers?["purchaseOrders","purchases","payments"]:["salesOrders","sales","receipts"])].filter(canReadModule).map(key=>`<a href="#${key}">${esc(definitions[key].title)}</a>`).join("")}</div>
+    <div id="partner-results"></div></section>`;
+}
+function contractStatus(c){
+  return c.end<today()?"Expired":c.reminder<=today()?"Renewal due":c.start>today()?"Upcoming":"Active";
+}
+function partnerEdit(kind,party,action,prev){
+  const farm=selectedFarm,actor=user.id,key=crypto.randomUUID();
+  const input=(name,label,type="text",value="")=>`<label>${label}<input required name="${name}" type="${type}" maxlength="240" value="${esc(value)}"></label>`;
+  const contact=["Contact","Update"].includes(action),contract=["Contract","Renew"].includes(action);
+  const sheet=fieldSheet(action+" · "+party.name,`<form class="bi-form" id="partner-form">
+    ${contact?input("name","Contact name","text",prev?.name)+input("role","Position or team","text",prev?.role)+input("contact","Phone or email","text",prev?.contact):""}
+    ${contract?(prev?`<p>${esc(prev.reference)} · Previous expiry ${esc(prev.end)}</p>`:input("reference","Agreement reference"))+
+      input("owner","Renewal owner","text",prev?.owner||user.name)+input("start","Effective date","date",today())+
+      input("end","Expiry date","date")+input("reminder","Show reminder from","date"):""}
+    <label>${["End","Archive"].includes(action)?"Reason":"Notes"}<textarea required name="note" maxlength="240"></textarea></label>
+    <p role="alert"></p><button>Save ${esc(action.toLowerCase())}</button></form>`);
+  const form=sheet.querySelector("form");
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const button=form.querySelector("button");
+    button.disabled=true;
+    try{
+      await api("/api/records/"+kind,"POST",{...Object.fromEntries(new FormData(form)),action,previousId:prev?.id||null,partyId:party.id},farm,key,actor);
+      sheet.close();await refresh({silent:true});
+    }catch(error){form.querySelector("[role=alert]").textContent=error.message;button.disabled=false}
+  };
+}
+function bindPartners(k){
+  const supplier=k==="supplierDesk",kind=supplier?"supplierActivity":"customerActivity";
+  const register=supplier?"suppliers":"customers",invoices=supplier?"purchases":"sales",relation=supplier?"supplierId":"customerId";
+  const panel=document.querySelector("#partner-desk"),get=id=>panel.querySelector("#partner-"+id);
+  const events=list(kind),past=new Set(events.map(e=>e.previousId));
+  const rows=list(register).map(p=>{
+    const history=events.filter(e=>e.partyId===p.id).reverse();
+    const current=history.filter(e=>!past.has(e.id));
+    const contacts=current.filter(e=>["Contact","Update"].includes(e.action));
+    const contracts=current.filter(e=>["Contract","Renew"].includes(e.action)).sort((a,b)=>a.end.localeCompare(b.end));
+    const bills=list(invoices).filter(i=>i[relation]===p.id);
+    return {p,history,contacts,contracts,bills,priority:contracts.some(c=>c.reminder<=today())};
+  }).sort((a,b)=>Number(b.priority)-Number(a.priority)||a.p.name.localeCompare(b.p.name));
+  const actions=(p,names,e)=>canWrite(k)?`<div class="bi-tools">${names.map(a=>`<button data-party="${esc(p.id)}" data-activity="${a}" data-prev="${esc(e?.id||"")}">${esc(({Contact:"Add contact",Contract:"New contract",Note:"Log note",End:"End contract"})[a]||a)}</button>`).join("")}</div>`:"";
+  let shown=[];
+  function paint(){
+    const term=get("query").value.trim().toLowerCase(),filter=get("state").value;
+    shown=rows.filter(({p,history,contracts})=>[p.name,p.contact,...history.flatMap(e=>[e.name,e.contact,e.reference,e.owner,e.note])].join(" ").toLowerCase().includes(term)&&
+      (filter==="All"||(filter==="No open contracts"?!contracts.length:contracts.some(c=>contractStatus(c)===filter))));
+    const all=rows.flatMap(r=>r.contracts);
+    get("results").innerHTML=`<div class="round-summary">${[[rows.length,"Partners"],[all.filter(c=>contractStatus(c)==="Renewal due").length,"Renewal due"],[all.filter(c=>contractStatus(c)==="Expired").length,"Expired"]].map(([n,label])=>`<div><strong>${num(n)}</strong>${label}</div>`).join("")}</div>
+      <div class="bi-grid">${shown.map(({p,history,contacts,contracts,bills})=>`<article class="bi-card">
+        <h3>${esc(p.name)}</h3><p>${esc(p.contact)}</p>
+        <small>${bills.length} posted ${supplier?"bills":"invoices"}${hasPermission("finance.read")?" · Outstanding "+money(bills.reduce((n,b)=>n+outstanding(invoices,b),0)):""}</small>
+        ${contracts.map(c=>`<div class="desk-entry"><strong class="${c.reminder<=today()?"bi-warn":""}">${esc(c.reference)} · ${contractStatus(c)}</strong><p>${esc(c.start)} – ${esc(c.end)}<br>${esc(c.owner)} · Reminder ${esc(c.reminder)}<br>${esc(c.note)}</p>${actions(p,["Renew","End"],c)}</div>`).join("")}
+        ${contacts.map(c=>`<div class="desk-entry"><strong>${esc(c.name)}</strong> · ${esc(c.role)}<p>${esc(c.contact)}</p>${actions(p,["Update","Archive"],c)}</div>`).join("")}
+        ${history.length?`<details><summary>History (${history.length})</summary>${history.map(e=>{
+          const prior=history.find(x=>x.id===e.previousId);
+          return `<p><b>${esc(e.action)} · ${esc(e.name||e.reference||prior?.name||prior?.reference||"")}</b><br>${esc(e.date)} · ${esc(e.createdBy)}<br>${esc([e.contact,e.role,e.start,e.end,e.owner,e.reminder,e.note].filter(Boolean).join(" · "))}</p>`;
+        }).join("")}</details>`:""}
+        ${actions(p,["Contact","Contract","Note"])}
+      </article>`).join("")||"<p>No matching partners.</p>"}</div>`;
+    if(get("csv"))get("csv").disabled=!shown.length;
+  }
+  get("query").oninput=paint;get("state").onchange=paint;
+  panel.onclick=e=>{
+    const b=e.target.closest("button");
+    if(!b)return;
+    if(b===get("new"))openForm(register);
+    if(b.dataset.activity)partnerEdit(kind,shown.find(r=>r.p.id===b.dataset.party).p,b.dataset.activity,events.find(x=>x.id===b.dataset.prev));
+    if(b===get("csv")&&canExport(k)){
+      const lines=[["Partner","Primary contact","Contacts","Reference","Owner","Start","End","Reminder","Status"]];
+      for(const {p,contacts,contracts} of shown){
+        for(const c of contracts.length?contracts:[null])lines.push([p.name,p.contact,contacts.map(a=>a.name+" "+a.contact).join(" / "),c?.reference,c?.owner,c?.start,c?.end,c?.reminder,c?contractStatus(c):""]);
+      }
+      deskDownload(lines,k);
+    }
+  };
+  paint();
+}
+
+function bindBusinessDesk(k){
+  if(k==="supplierDesk"||k==="customerDesk")bindPartners(k);
+  if(k==="reportDesk")loadManagementDesk();
+}
+async function loadManagementDesk(){
+  const panel=document.querySelector("#report-desk"),farm=selectedFarm,actor=user.id;
+  const active=()=>panel?.isConnected&&selectedFarm===farm&&user?.id===actor&&canReadModule("reportDesk");
+  if(!active())return;
+  const endpoint="/api/management-reports";
+  let result;
+  try{result=await api(endpoint,"GET",undefined,farm)}
+  catch(error){if(active())panel.textContent=error.message;return}
+  if(!active())return;
+  const currentFarm=result.farms.find(r=>r.id===farm);
+  if(!currentFarm){panel.textContent="No reporting access for this farm.";return}
+  const farms=result.farms.filter(r=>r.demo===currentFarm.demo),plan=currentFarm.plan,runs=result.runs;
+  const fields=["income","expenses","profit","cash"],headings=["Income","Expenses","Profit / loss","Cash and bank"];
+  const amounts=v=>fields.map(key=>v[key]/100);
+  const totals=Object.fromEntries(fields.map(key=>[key,farms.reduce((n,r)=>n+r.values[key],0)]));
+  const metrics=v=>`<dl>${fields.map((key,i)=>`<div><dt>${headings[i]}</dt><dd>${money(v[key])}</dd></div>`).join("")}</dl>`;
+  const todayUTC=new Date().toISOString().slice(0,10);
+  const dateLabel=s=>new Date(s).toLocaleString();
+  const runInfo=p=>p.cadence==="Paused"?"Paused":`${esc(p.cadence)} · Next ${esc(p.due)} UTC`;
+  panel.innerHTML=`<div class="section-head"><h2>${currentFarm.demo?"Demo":"Live"} farms · ${farms.length}</h2>
+    ${farms.every(r=>r.export)?'<button id="compare-csv">Export comparison</button>':""}</div>
+    <p>All posted journal entries in INR. Totals include only ${currentFarm.demo?"demo":"live"} farms where you have finance access. Inter-farm entries are included.</p>
+    <div class="bi-grid"><article class="bi-card desk-total"><h3>Combined totals</h3>${metrics(totals)}</article>
+    ${farms.map(r=>`<article class="bi-card" data-farm-row="${r.id}"><h3>${esc(r.name)}</h3><small>${esc(r.location)}</small>${metrics(r.values)}<small>${runInfo(r.plan)}</small></article>`).join("")}</div>
+    <h2>${esc(currentFarm.name)} · Report schedule</h2><p id="plan-current">${runInfo(plan)}${plan.editor?" · Updated by "+esc(plan.editor):""}</p>
+    <p>Scheduled snapshots run at midnight UTC. Starting today saves a snapshot now. After downtime, the server saves one current snapshot and resumes the schedule.</p>
+    ${canWrite("reportDesk")?`<form id="plan-form" class="bi-tools"><label>Frequency<select name="cadence">${["Daily","Weekly","Monthly","Paused"].map(c=>`<option ${plan.cadence===c?"selected":""}>${c}</option>`).join("")}</select></label>
+    <label>First run (UTC)<input type="date" name="anchor" required min="${todayUTC}" value="${esc(plan.due&&plan.due>todayUTC?plan.due:todayUTC)}"></label>
+    <button>Save schedule</button><button type="button" id="capture-now">Save snapshot now</button></form>`:""}
+    <p role="alert" id="plan-error"></p>
+    <div class="section-head"><h2>Latest snapshots · ${runs.length} of 24</h2>${currentFarm.export&&runs.length?'<button id="runs-csv">Export snapshots</button>':""}</div>
+    ${runs.map(r=>`<details class="desk-entry"><summary>${esc(dateLabel(r.at))} · ${esc(r.source)} · ${money(r.values.profit)} profit / loss</summary>${metrics(r.values)}</details>`).join("")||"<p>No saved snapshots for this farm.</p>"}`;
+  const form=panel.querySelector("#plan-form");
+  if(form){
+    const toggle=()=>form.elements.anchor.disabled=form.elements.cadence.value==="Paused";
+    toggle();form.elements.cadence.onchange=toggle;
+    const save=async action=>{
+      if(!active()||form.dataset.busy)return;
+      form.dataset.busy="1";
+      for(const b of form.querySelectorAll("button"))b.disabled=true;
+      try{
+        await api(endpoint,"POST",{...Object.fromEntries(new FormData(form)),action,version:plan.version},farm);
+        if(active())await loadManagementDesk();
+      }catch(error){
+        panel.querySelector("#plan-error").textContent=error.message;
+        delete form.dataset.busy;
+        for(const b of form.querySelectorAll("button"))b.disabled=false;
+      }
+    };
+    form.onsubmit=e=>{e.preventDefault();save("Schedule")};
+    panel.querySelector("#capture-now").onclick=()=>save("Capture");
+  }
+  panel.querySelector("#compare-csv")?.addEventListener("click",()=>deskDownload([["Farm","Location",...headings],...farms.map(r=>[r.name,r.location,...amounts(r.values)]),["Total","",...amounts(totals)]],"farm-comparison-INR"));
+  panel.querySelector("#runs-csv")?.addEventListener("click",()=>deskDownload([["Farm","Captured UTC","Source",...headings],...runs.map(r=>[currentFarm.name,r.at,r.source,...amounts(r.values)])],"snapshots-INR"));
+}
+
+function renewalReminders(){
+  return ["supplier","customer"].map(type=>{
+    if(!canReadModule(type+"Desk"))return "";
+    const records=list(type+"Activity"),past=new Set(records.map(r=>r.previousId));
+    const n=records.filter(r=>r.reminder&&r.reminder<=today()&&!past.has(r.id)).length;
+    return n?`<a class="bi-weather" href="#${type}Desk">${n} ${type} ${n===1?"contract needs":"contracts need"} attention →</a>`:"";
+  }).join("");
+}

@@ -9,6 +9,7 @@ mod mfa;
 mod iot;
 mod onboarding;
 mod policy;
+mod reporting;
 mod payroll_api;
 mod storage;
 mod website;
@@ -70,6 +71,7 @@ fn initialize(path: &std::path::Path) -> ApiResult<()> {
     demo::schema(&conn)?;
     onboarding::schema(&conn)?;
     workflow::schema(&conn)?;
+    reporting::schema(&conn)?;
     conn.execute_batch("CREATE TABLE IF NOT EXISTS device_keys(token_hash TEXT PRIMARY KEY,farm_id INTEGER NOT NULL REFERENCES farms(id),device_id TEXT NOT NULL);").map_err(internal)?;
     let tx = conn
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
@@ -492,13 +494,15 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .unwrap_or_else(|| PathBuf::from("data/mfa-master.key"));
     let vault_key =
         Arc::new(mfa::load_key(&key_path, &db).map_err(|e| std::io::Error::other(e.1))?);
-    let app = application(AppState {
+    let state = AppState {
         db: Arc::new(db),
         vault_key,
         require_mfa: std::env::var("FISHERIES_REQUIRE_MFA").as_deref() != Ok("0"),
-    });
+    };
+    let app = application(state.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3600").await?;
     println!("Fisheries 360 ERP: http://127.0.0.1:3600 · multi-farm · INR");
+    reporting::start(state);
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
@@ -823,6 +827,7 @@ fn application(state: AppState) -> Router {
         .route("/api/users", get(users).post(create_user))
         .route("/api/users/{id}", patch(edit_user))
         .route("/api/portfolio", get(portfolio))
+        .route("/api/management-reports",get(reporting::get).post(reporting::update))
         .route("/api/state", get(get_state))
         .route("/api/backup", get(backup))
         .route("/api/device-keys/{device}", post(issue_device_key))

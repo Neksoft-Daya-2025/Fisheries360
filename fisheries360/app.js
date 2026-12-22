@@ -233,6 +233,8 @@ const workspaceSections = [
     ["Equipment","settings","assets maintenance depreciationSchedules depreciationEntries"]
   ]],
   ["Buying & selling", [
+    ["Supplier relationships","users","supplierDesk"],
+    ["Customer relationships","users","customerDesk"],
     ["Purchasing","box","suppliers purchaseRequisitions purchaseOrders goodsReceipts purchases payments supplierDebitNotes supplierRefunds"],
     ["Catch traceability","fish","catchDesk"],
     ["Sales & delivery","document","customers salesOrders salesReservations sales dispatches deliveries receipts"],
@@ -245,6 +247,7 @@ const workspaceSections = [
     ["Projects & budgets","chart","costCentres projects budgets budgetAmendments budgetReport costReport"],
     ["Fish costing","fish","biologicalPolicies batchCostAllocations harvestCostTransfers saleCostReleases biologicalReport"],
     ["Tax & withholding","document","legalEntities taxRules invoiceTaxes taxRemittances taxWorkbench taxReturnReviews"],
+    ["Management reports","chart","reportDesk"],
     ["Financial reports","trend","reports financialStatements ageing"]
   ]],
   ["People", [
@@ -546,6 +549,7 @@ function render() {
   bindRounds(k);
   bindSupply(k);
   bindCare(k);
+  bindBusinessDesk(k);
   const rail=document.querySelector(".farm-home .unit-grid");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();

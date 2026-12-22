@@ -83,6 +83,8 @@ pub const COLLECTIONS: &[&str] = &[
     "readings",
     "treatments",
     "harvests",
+    "supplierActivity",
+    "customerActivity",
     "suppliers",
     "customers",
     "purchases",
@@ -354,6 +356,57 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             }
             post(d, &rid, &today, "Inventory", "Opening equity", total as i64);
             json!({"name":name,"category":choice(v,"category",&["Feed","Treatment","Consumables"] )?,"unit":s(v,"unit")?,"quantity":qty,"minimum":n(v,"minimum",0.0,1e9)?,"valuePaise":total as i64})
+        }
+        "supplierActivity" | "customerActivity" => {
+            let register=if k=="supplierActivity" {"suppliers"} else {"customers"};
+            let party=reference(d,register,v,"partyId")?;
+            let action=choice(v,"action",&["Contact","Update","Archive","Contract","Renew","End","Note"])?;
+            let previous=if matches!(action.as_str(),"Contact"|"Contract"|"Note"){None}else{
+                let prev=reference(d,k,v,"previousId")?;
+                if prev["partyId"]!=party["id"] || rows(d,k).iter().any(|e|e["previousId"]==prev["id"]){
+                    return Err("Partner record changed. Refresh before continuing.".into());
+                }
+                let contact=matches!(action.as_str(),"Update"|"Archive");
+                if !(if contact {matches!(prev["action"].as_str(),Some("Contact"|"Update"))}
+                    else {matches!(prev["action"].as_str(),Some("Contract"|"Renew"))}) {
+                    return Err("Invalid partner history step.".into());
+                }
+                Some(prev)
+            };
+            let mut entry=json!({"date":today,"partyId":party["id"],"action":action,
+                "previousId":previous.as_ref().map(|p|&p["id"]),"note":s(v,"note")?});
+            match action.as_str(){
+                "Contact"|"Update"=>{
+                    entry["name"]=json!(s(v,"name")?);
+                    entry["role"]=json!(s(v,"role")?);
+                    entry["contact"]=json!(s(v,"contact")?);
+                }
+                "Contract"|"Renew"=>{
+                    let start=date(v,"start")?;
+                    let end=date(v,"end")?;
+                    let reminder=date(v,"reminder")?;
+                    if end<start||reminder>end {
+                        return Err("Expiry must be on or after the start and reminder dates.".into());
+                    }
+                    let code=if let Some(p)=previous {
+                        if end.as_str()<=p["end"].as_str().unwrap_or("") {return Err("Renewal must extend the previous expiry.".into());}
+                        s(&p,"reference")?
+                    } else {
+                        let code=s(v,"reference")?;
+                        if rows(d,k).iter().any(|e|e["partyId"]==party["id"]&&e["reference"].as_str().is_some_and(|x|x.eq_ignore_ascii_case(&code))){
+                            return Err("Contract reference already used for this partner.".into());
+                        }
+                        code
+                    };
+                    entry["reference"]=json!(code);
+                    entry["start"]=json!(start);
+                    entry["end"]=json!(end);
+                    entry["reminder"]=json!(reminder);
+                    entry["owner"]=json!(s(v,"owner")?);
+                }
+                _=>{}
+            }
+            entry
         }
         "suppliers" | "customers" => {
             let name = s(v, "name")?;

@@ -24,9 +24,9 @@ pub fn resource(kind: &str) -> Option<&'static str> {
         | "healthEvents" | "readings" | "treatments" | "harvests" => "production",
         "farmProfiles" => "setup",
         "inventory" | "stockCounts" | "stockAdjustments" => "inventory",
-        "purchaseRequisitions" | "goodsReceipts" | "suppliers" | "purchases" | "payments" | "purchaseOrders" | "supplierDebitNotes"
+        "supplierActivity" | "purchaseRequisitions" | "goodsReceipts" | "suppliers" | "purchases" | "payments" | "purchaseOrders" | "supplierDebitNotes"
         | "supplierRefunds" => "procurement",
-        "customers"
+        "customerActivity" | "customers"
         | "sales"
         | "receipts"
         | "salesOrders"
@@ -222,6 +222,9 @@ pub fn require(c: &Connection, u: &User, farm: i64, permission: &str) -> ApiResu
 }
 pub fn record(c: &Connection, u: &User, farm: i64, kind: &str, action: &str) -> ApiResult<()> {
     let res = resource(kind).ok_or_else(|| invalid("Unknown register."))?;
+    if matches!(kind,"supplierActivity"|"customerActivity") && action=="create" {
+        require(c,u,farm,&format!("{res}.read"))?;
+    }
     if kind=="healthEvents" && action=="create" {
         require(c,u,farm,"production.read")?;
         if can(c,u,farm,"production.approve")? {return Ok(());}

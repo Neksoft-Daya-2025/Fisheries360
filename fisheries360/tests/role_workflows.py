@@ -451,6 +451,70 @@ def flows(pages, exe, directory, environment):
 
     # Scan a printed cage label across accounts without granting any extra rights.
     import cv2, numpy as np
+    for role in ["viewer","operator","specialist"]:
+        api(role,"management-reports",status=403)
+        for kind in ["supplierActivity","customerActivity"]:
+            api(role,"records/"+kind,{},403)
+    for page,kind in [("supplierDesk","supplierActivity"),("customerDesk","customerActivity")]:
+        p=visit("accountant",page)
+        def activity(action,**fields):
+            p.locator('[data-activity="'+action+'"]').first.click()
+            for key,value in fields.items():
+                p.fill('#partner-form [name="'+key+'"]',value)
+            p.fill("#partner-form textarea","QA "+action)
+            with p.expect_response("**/api/records/"+kind) as saved:
+                p.click("#partner-form button")
+            assert saved.value.ok,saved.value.text()[:160]
+            p.wait_for_selector("#partner-form",state="hidden")
+            p.wait_for_selector("#partner-results article:has-text('History')")
+            p.wait_for_selector("#partner-results article:has-text('History ("+str(len(saved.value.json()[kind]))+")')")
+        activity("Contact",name="QA person",role="Lead",contact="qa@example.org")
+        activity("Update",contact="new@example.org")
+        activity("Contract",reference="AGR-01",owner="Lead",start="2020-01-01",end="2030-01-01",reminder="2020-12-01")
+        p.fill("#partner-query","AGR-01")
+        p.select_option("#partner-state","Renewal due")
+        assert "new@example.org" in p.inner_text("#partner-results")
+        if "--capture" in sys.argv and kind=="supplierActivity":
+            p.screenshot(path="data/qa/partners-"+("phone" if mobile else "desktop")+".png")
+        activity("Renew",end="2031-01-01",reminder="2030-12-01")
+        activity("Note")
+        activity("Archive")
+        activity("End")
+        assert len(api("manager","state")[kind])==7
+        p=visit("auditor",page)
+        assert not p.locator("[data-activity]").count()
+        with p.expect_download() as result:
+            p.click("#partner-csv")
+        assert "Primary contact" in result.value.path().read_text(encoding="utf8")
+    print("Partner contacts, changes, renewal reminders, renewal, archive, contract closure and exports passed")
+    ep="management-reports"
+    api("auditor",ep,dict(action="Capture"),403)
+    api("manager",ep,status=403,farm=2)
+    assert len(api("manager",ep)["farms"])==1
+    p=visit("admin","reportDesk")
+    p.wait_for_selector("#plan-form")
+    assert p.locator("[data-farm-row]").count()==2
+    p.select_option('#plan-form select',"Monthly")
+    p.click("#plan-form button")
+    p.wait_for_selector("#plan-current:has-text('Monthly')")
+    p.wait_for_selector("#report-desk .desk-entry")
+    assert len(api("admin",ep)["runs"])==1 and not api("admin",ep,farm=2)["runs"]
+    api("manager",ep,dict(action="Schedule",cadence="Paused",version=0),400)
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/reports-"+("phone" if mobile else "desktop")+".png")
+    p.click("#capture-now")
+    p.wait_for_selector("#report-desk .desk-entry:has-text('Manual')")
+    p.select_option("#plan-form select","Paused")
+    p.click("#plan-form button")
+    p.wait_for_selector("#plan-current:has-text('Paused')")
+    p=visit("auditor","reportDesk")
+    p.wait_for_selector("#runs-csv")
+    assert not p.locator("#plan-form").count()
+    for button in ["#runs-csv","#compare-csv"]:
+        with p.expect_download() as result:
+            p.click(button)
+        assert "Profit / loss" in result.value.path().read_text(encoding="utf8")
+    print("Multi-farm report scope, automatic snapshot, manual run, pause, read-only access and exports passed")
     def care(role,page,action,**values):
         p=visit(role,page)
         if page=="biosecurity":

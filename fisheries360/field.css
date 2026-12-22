@@ -472,3 +472,26 @@
   .care-panel .round-summary{margin:4px 0 12px}
   .care-panel .bi-card h3{margin:6px 0}
 }
+
+.business .bi-grid{align-items:start}
+.business .bi-card h3{margin:4px 0 10px}
+.business .bi-card p{margin:8px 0}
+.business .bi-tools{margin-top:12px}
+.business .desk-entry{padding:14px 0;border-top:1px solid var(--line,#dae4ee);margin-top:12px;overflow-wrap:anywhere}
+.business summary{cursor:pointer;padding:10px 0}
+.business .section-head{flex-wrap:wrap;gap:8px}
+.business dl div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:7px 0}
+.business dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.business .desk-total{background:#123e53;color:#fff}
+.business .desk-total h3{color:#fff}
+.business .section-head button,#partner-form button{min-height:44px;padding:10px 14px;background:#10546a;color:white;border-radius:9px;border:0;justify-content:center;cursor:pointer}
+#partner-form input{width:100%}
+#plan-error{color:var(--danger)}
+@media(max-width:600px){
+.business .bi-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.business .bi-tools :is(button,input,select){width:100%;font-size:16px;padding:8px}
+.business .bi-tools button{font-size:14px;white-space:normal}
+.business .bi-tools button:only-of-type{grid-column:1/-1}
+.business .bi-card{padding:12px}
+#partner-form :is(input,textarea){font-size:16px}
+}

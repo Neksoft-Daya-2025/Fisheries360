@@ -14,6 +14,8 @@ This is a working record reconstructed from released features. The original numb
 | 8 | Catch-to-buyer tracing, holds and independent release | Catch traceability |
 | 9 | Screening plans, isolation and independent clearance | Biosecurity |
 | 10 | Recurring jobs, escalation, parts and downtime | Service board |
+| 11 | Partner contacts, agreements, renewals and history | Supplier and customer relationships |
+| 12 | Scheduled snapshots and multi-farm comparisons | Management reports |
 
 ## Acceptance paths
 
@@ -23,9 +25,12 @@ This is a working record reconstructed from released features. The original numb
 - Record a screening and isolate the unit. Confirm the farm map flags it and the server refuses catch and sales activity. Recheck, then clear with a separate production approver. Existing catch holds remain independent.
 - Schedule a recurring visit. An operator starts and escalates the job. On completion, record downtime and parts, optionally linking one posted consumables decrease. Confirm that the original owner receives the next job and no second stock deduction occurs.
 
+- Add a supplier or customer contact and update it. Renew an agreement and check that the earlier terms remain in History. Archive a contact or end an agreement. Reminders appear in the app only.
+- Compare finance-authorized farms, keeping demo farms separate. Schedule a snapshot, capture another manually, pause the schedule and export history as an auditor. Reports contain cumulative ledger totals, with no elimination of inter-farm transactions. Each farm retains its latest 24 snapshots.
+
 ## Proposed next work
 
-11. Supplier and customer management, including contacts and contract renewals.
-12. Management reporting schedules and consolidated multi-farm comparisons.
+13. Receiving lot identification, expiry dates and consumption traceability.
+14. Dispatch temperature records and delivery exceptions.
 
-These proposals require scope confirmation before implementation.
+These are proposals for future planning.

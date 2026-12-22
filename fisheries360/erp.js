@@ -787,7 +787,7 @@ function dashboard() {
   const finance = hasPermission("finance.read");
   const audit = hasPermission("audit.read");
   if (!hasPermission("production.read")) {
-    return `${roleHome()}<section class="panel"><h2>Farm workspace</h2><div class="actions">${["tasks","inventory","iot","employees","reports","documents","myWorkspace"].filter(canReadModule).map(k => `<a class="text-button" href="#${k}">${esc(definitions[k]?.title || "Performance & reports")} →</a>`).join("")}</div></section>`;
+    return `${roleHome()}${renewalReminders()}<section class="panel"><h2>Farm workspace</h2><div class="actions">${["tasks","inventory","iot","employees","reports","documents","myWorkspace"].filter(canReadModule).map(k => `<a class="text-button" href="#${k}">${esc(definitions[k]?.title || "Performance & reports")} →</a>`).join("")}</div></section>`;
   }
   const active = list("batches").filter((b) => !b.closed && liveCount(b) > 0);
   const low = list("inventory").filter((i) => i.quantity < i.minimum);
@@ -804,7 +804,7 @@ function dashboard() {
       `${num(i.quantity)} ${i.unit} remaining. Reorder level ${num(i.minimum)}.`,
     ]),
   ];
-  return `${waterPreviewPanel()}${roleHome()}${weatherStrip()}${farmBoard(false)}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered units`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").length),"Recorded across all ponds","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
+  return `${waterPreviewPanel()}${roleHome()}${renewalReminders()}${weatherStrip()}${farmBoard(false)}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered units`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").length),"Recorded across all ponds","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
     active.length
       ? table(
           ["Batch / pond", "Live count", "Latest avg wt", "Recorded feed"],

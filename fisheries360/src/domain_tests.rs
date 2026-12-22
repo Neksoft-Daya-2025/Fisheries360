@@ -1203,3 +1203,23 @@ fn recurring_service_is_atomic_and_cannot_be_completed_twice(){
     assert!(apply(&mut d,"serviceEvents",&event,"tester").is_err());
     assert_eq!(rows(&d,"maintenance").len(),2);
 }
+
+#[test]
+fn contract_chain_is_scoped_and_cannot_fork(){
+    let mut d=doc();
+    let a=add(&mut d,"suppliers",json!({"name":"A","contact":"Team A"}));
+    let b=add(&mut d,"suppliers",json!({"name":"B","contact":"Team B"}));
+    let mut form=json!({"partyId":a["id"],"action":"Contract","reference":"C-1","owner":"QA",
+        "start":"2026-01-01","end":"2026-12-31","reminder":"2026-12-01","note":"Test"});
+    let contract=add(&mut d,"supplierActivity",form.clone());
+    assert!(apply(&mut d,"supplierActivity",&form,"tester").is_err());
+    form["action"]=json!("Renew");
+    form["previousId"]=contract["id"].clone();
+    assert!(apply(&mut d,"supplierActivity",&form,"tester").is_err());
+    form["end"]=json!("2027-12-31");
+    form["partyId"]=b["id"].clone();
+    assert!(apply(&mut d,"supplierActivity",&form,"tester").is_err());
+    form["partyId"]=a["id"].clone();
+    add(&mut d,"supplierActivity",form.clone());
+    assert!(apply(&mut d,"supplierActivity",&form,"tester").is_err());
+}
