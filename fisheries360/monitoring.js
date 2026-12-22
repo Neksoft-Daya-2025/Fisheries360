@@ -272,18 +272,21 @@ function fishRadarPanel(){
  return `<section id="fish-radar" class="panel fish-radar" aria-label="Fish radar">
    <div class="radar-head"><h2>Fish radar</h2>
     <span>${esc(waterPreview.pond.name)}</span>
+    <button type="button" id="radar-compact" aria-controls="radar-record">Compact</button>
     <button type="button" id="radar-expand" hidden>Full screen</button>
    </div>
    <div class="radar-grid">
     <div class="radar-scope">
      <span class="radar-flag">Simulation</span>
-     <canvas width="600" height="600" role="img" aria-label="Simulated schools of fish moving across a circular radar. Colours indicate relative swimming depth."></canvas>
+     <div class="radar-lens"><canvas width="600" height="600" role="img" aria-label="Simulated schools of fish moving across a circular radar. Colours indicate relative swimming depth."></canvas></div>
+     <div id="radar-info"></div>
      <div class="radar-key"><span>Surface</span><span>Middle</span><span>Deep</span></div>
     </div>
     <div class="radar-side">
      <div class="radar-actions"><button type="button" id="radar-toggle">Pause motion</button>
-     <label><input type="checkbox" id="radar-trails" checked> Trails</label></div>
-     <p class="radar-note">Animated fish show example movement only. They do not represent actual locations or stock counts.</p>
+     <label><input type="checkbox" id="radar-trails" checked> Trails</label>
+     <select id="radar-zoom" aria-label="Radar zoom"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
+     <p class="radar-note">Depth counts and sectors describe simulated fish only. Hover or tap a fish to inspect it.</p>
      <div id="radar-record" aria-live="polite"></div>
      <a href="#fishObservations">View fish observations →</a>
     </div>
@@ -300,6 +303,7 @@ function radarRecord(pond){
   ["Source",last.method],["Zone",last.zone],
   ["Fish in view",Number.isFinite(last.estimatedCount)?num(last.estimatedCount):null],
   ["Observed depth",Number.isFinite(last.depth)?num(last.depth)+" m":null],
+  ...(Number.isFinite(last.confidence)?[["Observation confidence",num(last.confidence)+"%"]]:[]),
   ["Behaviour",last.behaviour],["Recorded",readingTime(last.measuredAt)||last.date]
  ];
  return title+"<dl>"+rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value??"Unknown")}</dd></div>`).join("")+"</dl>";
@@ -332,7 +336,7 @@ function drawFishRadar(g,state){
   g.fillStyle="rgba(53,245,194,"+(.24*(1-i/48))+")";
   g.beginPath();g.moveTo(0,0);g.arc(0,0,264,-(i+1)*.019,-i*.019);g.fill();
  }
- g.strokeStyle="#70ffda";g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(264,0);g.stroke();g.restore();
+ g.shadowColor="#50ffce";g.shadowBlur=10;g.strokeStyle="#70ffda";g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(264,0);g.stroke();g.restore();
  for(let i=0;i<36;i++){
   const pos=time=>radarPosition(i,time,state.phase).map(v=>v*264);
   const [x,y]=pos(t),[px,py]=pos(t-.08);
@@ -353,6 +357,50 @@ function drawFishRadar(g,state){
  g.restore();
 }
 
+function radarInspector(root,canvas,state){
+ const compact=root.querySelector("#radar-compact"),zoom=root.querySelector("#radar-zoom");
+ const info=root.querySelector("#radar-info");
+ function layout(){
+  root.classList.toggle("radar-small",!!state.compact);
+  compact.textContent=state.compact?"Show details":"Compact";
+  compact.setAttribute("aria-expanded",String(!state.compact));
+  zoom.value=String(state.zoom||1);
+  canvas.style.transform="scale("+zoom.value+")";
+ }
+ layout();
+ compact.onclick=()=>{state.compact=!state.compact;layout();};
+ zoom.onchange=()=>{state.zoom=Number(zoom.value);layout();};
+ const sectors=["NE","SE","SW","NW"];
+ let target=null;
+ function inspect(){
+  const counts=[0,0,0,0],depths=[0,0,0];
+  let nearest=Infinity,band=-1,sector;
+  for(let i=0;i<36;i++){
+   const [x,y]=radarPosition(i,state.time,state.phase);
+   const q=y<0?(x<0?3:0):(x<0?2:1);
+   counts[q]++;depths[i%3]++;
+   if(target){
+    const d=Math.hypot(target[0]-x,target[1]-y);
+    if(d<nearest){nearest=d;band=i%3;sector=q;}
+   }
+  }
+  const peak=counts.indexOf(Math.max(...counts));
+  const message=nearest<.15 ? ["Surface","Middle","Deep"][band]+" · "+sectors[sector]+" · "+counts[sector]+" in sector"
+   : "Highest count · "+sectors[peak]+" · "+counts[peak]+" of 36";
+  if(info.textContent!==message)info.textContent=message;
+  return depths;
+ }
+ const depths=inspect();
+ root.querySelectorAll(".radar-key span").forEach((el,i)=>el.append(" "+depths[i]));
+ canvas.onpointermove=canvas.onpointerdown=e=>{
+  const box=canvas.getBoundingClientRect();
+  target=[(e.clientX-box.left-box.width/2)*600/box.width/264,(e.clientY-box.top-box.height/2)*600/box.height/264];
+  inspect();
+ };
+ canvas.onpointerleave=()=>{target=null;inspect();};
+ return inspect;
+}
+
 function bindFishRadar(){
  if(stopRadar)stopRadar();
  const slot=document.querySelector("#preview-radar");
@@ -369,14 +417,17 @@ function bindFishRadar(){
   phase:list("ponds").findIndex(p=>p.id===run.pond.id)*1.7};
  get("record").innerHTML=radarRecord(run.pond);
  trails.checked=state.trails;
+ const inspect=radarInspector(root,canvas,state);
+ let inspected=0;
  let frame=0,last=0,visible=true;
  function tick(now){
   frame=0;
   if(!root.isConnected){dispose();return;}
   if(run.paused||!state.running||!visible||document.hidden)return;
-  if(now-last>=33){
+  if(now-last>=16){
    state.time+=last?Math.min(.1,(now-last)/1000):0;
    last=now;drawFishRadar(g,state);
+   if(now-inspected>250){inspect();inspected=now;}
   }
   frame=requestAnimationFrame(tick);
  }
@@ -531,6 +582,48 @@ function waterPreviewPanel() {
     </div>
   </section>`;
 }
+function previewHistory(run,index){
+ const [key,label,unit]=waterMetrics[index];
+ const profile=pondProfile(run.pond),min=profile[key+"Min"],max=profile[key+"Max"];
+ const samples=run.history.map((frame,i)=>{
+  const value=frame[key],tick=run.tick-run.history.length+1+i;
+  const time=new Date(run.startedAt+tick*2000).toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata"});
+  const status=waterBreach(value,min,max);
+  return {time,value,status};
+ });
+ const values=samples.map(s=>s.value);
+ const bounds=[min,max].filter(Number.isFinite);
+ const low=Math.min(...values,...bounds),high=Math.max(...values,...bounds);
+ const y=v=>high===low?42:76-(v-low)/(high-low)*68;
+ const guides=bounds.map(v=>'<path d="M6 '+y(v)+' H314" stroke="currentColor" opacity=".55" stroke-dasharray="4 4"/>').join("");
+ const points=values.map((v,i)=>[6+308*i/Math.max(1,values.length-1),y(v)]);
+ const sheet=fieldSheet(label+" · "+run.pond.name,
+  '<div class="preview-history"><p>Simulation snapshot · '+samples.length+' readings · IST</p>'+
+  '<output></output><svg viewBox="0 0 320 84" aria-hidden="true">'+guides+'<polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points.join(" ")+'"/>'+
+  points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+(samples[i].status?'var(--danger)':'currentColor')+'"/>').join("")+'</svg>'+
+  '<input aria-label="Inspect reading" type="range" min="0" max="'+(samples.length-1)+'" value="'+(samples.length-1)+'">'+
+  '<p>'+(bounds.length?'Dashed limits · ':'')+esc([Number.isFinite(min)?"Min "+num(min):"",Number.isFinite(max)?"Max "+num(max):""].filter(Boolean).join(" · ")||"No limits set")+
+  ' · '+samples.filter(s=>s.status).length+' out of range</p>'+
+  '<table><thead><tr><th>Time</th><th>'+esc(unit)+'</th><th>Status</th></tr></thead><tbody>'+
+  samples.map(s=>'<tr><td>'+s.time+'</td><td>'+num(s.value)+'</td><td>'+esc(s.status||(Number.isFinite(min)||Number.isFinite(max)?"Within limits":"No limits"))+'</td></tr>').reverse().join("")+
+  '</tbody></table></div>');
+ const range=sheet.querySelector("input"),chart=sheet.querySelector("svg");
+ const dots=chart.querySelectorAll("circle"),rows=sheet.querySelectorAll("tbody tr");
+ function show(i){
+  range.value=i;
+  const sample=samples[i];
+  sheet.querySelector("output").textContent=sample.time+" · "+num(sample.value)+" "+unit+(sample.status?" · "+sample.status:"");
+  dots.forEach((dot,n)=>dot.setAttribute("r",i===n?5:3));
+  rows.forEach((row,n)=>row.classList.toggle("selected",n===rows.length-1-i));
+ }
+ range.oninput=()=>show(Number(range.value));
+ chart.onpointermove=chart.onpointerdown=e=>{
+  const box=chart.getBoundingClientRect();
+  show(Math.round(Math.min(1,Math.max(0,((e.clientX-box.left)*320/box.width-6)/308))*(samples.length-1)));
+ };
+ show(samples.length-1);
+}
+
 function drawWaterPreview(run) {
   const root = document.querySelector("#water-preview");
   if (run.actor.id!==user?.id || run.farm!==selectedFarm) {
@@ -559,7 +652,9 @@ function drawWaterPreview(run) {
     const [x,y] = coords.at(-1);
     const level=v=>Math.round(100*(v-low)/(high-low||1));
     const previous=run.history.at(-2)?.[key]??value;
-    return `<article class="${problem?"breach":""}"><span>${esc(label)}</span>
+    const change=Number((value-previous).toFixed(2));
+    const trend=run.history.length<2?"First sample":change===0?"→ Stable":(change>0?"↑ +":"↓ ")+num(change)+" "+unit;
+    return {problem,label,html:`<span>${esc(label)}</span>
       <div class="reading-line"><b>${num(value)}</b> ${esc(unit)}
         <span class="field-dial" aria-hidden="true"><svg viewBox="0 0 48 30">
           <path d="M4 25a20 20 0 0 1 40 0" stroke="currentColor" opacity=".16" stroke-width="5" fill="none"/>
@@ -567,9 +662,24 @@ function drawWaterPreview(run) {
         </svg></span>
       </div>
       <svg viewBox="0 0 204 42" aria-hidden="true" preserveAspectRatio="none"><polyline points="${coords.join(" ")}" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="4" fill="currentColor"/></svg>
-      <strong>${problem || (limit?"Within limits":"No limits set")}</strong><small>${esc(limit)}</small></article>`;
+      <strong>${problem || (limit?"Within limits":"No limits set")}</strong><small>${esc(limit)}</small>
+      <small class="preview-change" title="Change since previous sample">${esc(trend)}</small>`};
   });
-  root.querySelector("#preview-metrics").innerHTML = metrics.join("");
+  const grid=root.querySelector("#preview-metrics");
+  // Keep the focus target stable across two-second reading updates.
+  metrics.forEach(({problem,label,html},index)=>{
+    let card=grid.children[index];
+    if(!card){
+      card=document.createElement("article");
+      card.innerHTML='<div class="preview-values"></div><button type="button" aria-haspopup="dialog">History ↗</button>';
+      grid.append(card);
+    }
+    card.classList.toggle("breach",!!problem);
+    card.firstElementChild.innerHTML=html;
+    const button=card.lastElementChild;
+    button.setAttribute("aria-label",label+" history");
+    button.onclick=()=>previewHistory(run,index);
+  });
   root.querySelector("#preview-clock").textContent = (run.paused?"Paused":"Running · Every 2s")+" · "+run.time+" IST";
   root.querySelector("#preview-count").textContent = count+" active "+(count===1?"alert":"alerts");
   root.querySelector("#preview-count").classList.toggle("breach",count>0);

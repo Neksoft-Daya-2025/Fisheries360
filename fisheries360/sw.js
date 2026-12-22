@@ -1,5 +1,5 @@
 // Cache only the public interface. Sessions, records and telemetry always use the network.
-const cacheName="fisheries-shell-3";
+const cacheName="fisheries-shell-3-radar1";
 const assets=["/","/app.webmanifest","/icon-192.png","/icon-512.png",
   "/styles.css","/field.css","/help.js","/template-assets/fonts.css","/template-assets/smarthr.css",
   "/template-assets/tabler-icons.woff2",...["400","500","600"].map(w=>"/template-assets/instrument-sans-"+w+"-normal.woff2"),

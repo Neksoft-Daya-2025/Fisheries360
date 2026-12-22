@@ -4,8 +4,9 @@ const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../monitoring.js'),'utf8');
 const noop=()=>{};
 const pen=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop});
-const controls=Object.fromEntries(['record','toggle','expand','trails'].map(id=>['#radar-'+id,{}]));
-const root={isConnected:true,querySelector:id=>id==='canvas'?{getContext:()=>pen}:controls[id]};
+const controls=Object.fromEntries(['record','toggle','expand','trails','compact','info','zoom'].map(id=>['#radar-'+id,{}]));
+controls["#radar-compact"].setAttribute=noop;
+const root={classList:{toggle:noop},querySelectorAll:()=>[],isConnected:true,querySelector:id=>id==='canvas'?{style:{},getContext:()=>pen}:controls[id]};
 let allowed=true,scheduled=false;
 const motion={matches:false,addEventListener:noop,removeEventListener:noop};
 const data={demo:true,ponds:[{id:'a',name:'North'},{id:'b',name:'East'}],fishObservations:[
@@ -36,6 +37,13 @@ async function check(){
  await play.onclick();
  assert(scheduled);
  assert.match(slot.innerHTML,/Simulation/);
+ controls["#radar-compact"].onclick();
+ assert.equal(controls["#radar-compact"].textContent,"Show details");
+ controls["#radar-compact"].onclick();
+ controls["#radar-zoom"].value="1.5";
+ controls["#radar-zoom"].onchange();
+ assert.equal(run("waterPreview.radar.zoom"),1.5);
+ assert.match(controls["#radar-info"].textContent,/of 36/);
  assert.match(controls['#radar-record'].innerHTML,/42/);
  allowed=false;assert.equal(run('fishRadarPanel()'),'');allowed=true;
  play.onclick();assert(!scheduled);

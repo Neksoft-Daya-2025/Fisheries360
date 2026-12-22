@@ -343,3 +343,43 @@
   #record-dialog .section-head,#record-dialog .dialog-actions{padding:5px 14px}
   #record-dialog:has(.water-record,.record-grid) #record-form{max-height:calc(100dvh - 2px - env(safe-area-inset-bottom))}
 }
+
+/* Original ERP simulation panel */
+#fish-radar .radar-head h2,#fish-radar .radar-side h3{color:#f4ffff!important}
+#fish-radar .radar-head{overflow-wrap:anywhere;gap:10px}
+#fish-radar .radar-head button{min-height:42px}
+#fish-radar .radar-scope{min-width:0;grid-template-columns:minmax(0,1fr)}
+.radar-lens{width:min(100%,440px);overflow:hidden;cursor:crosshair}
+#fish-radar .radar-flag{z-index:1;pointer-events:none}
+#radar-info{color:#c6e5ea;font-size:13px;margin:6px 0 10px;text-align:center}
+#fish-radar #radar-zoom{width:90px;min-height:40px;background:#113646;color:#fff;border:1px solid #507482;border-radius:7px;padding:6px}
+#fish-radar.radar-small #radar-record{display:none}
+#fish-radar.radar-small .radar-lens{max-width:240px}
+#fish-radar.radar-small .radar-side{padding:14px}
+#fish-radar .radar-key{justify-content:center;gap:12px}
+#preview-metrics article{display:flex;flex-direction:column;position:relative;min-width:0}
+#preview-metrics .preview-values{flex:1}
+#preview-metrics article button{position:static;align-self:flex-start;background:none;border:0;color:inherit;font-weight:600;min-height:40px;padding:0 4px}
+#preview-metrics article button::after{content:"";position:absolute;inset:0}
+#preview-metrics article:hover,#preview-metrics article:focus-within{border-color:currentColor}
+#preview-metrics .preview-change{font-weight:600;margin-top:4px}
+#field-sheet .preview-history{font-size:14px;overflow-wrap:anywhere}
+#field-sheet .preview-history svg{display:block;width:100%;height:auto;color:var(--accent);cursor:crosshair}
+.preview-history output{font-weight:600}
+.preview-history input{width:100%;accent-color:var(--accent);min-height:36px}
+#field-sheet .preview-history table{width:100%;min-width:0;font-size:13px}
+#field-sheet .preview-history :is(td,th){white-space:normal;padding:8px 4px}
+#field-sheet .preview-history .selected td{background:var(--accent-soft);font-weight:600}
+@media(max-width:600px){
+ #fish-radar .radar-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+ #fish-radar .radar-head span{text-align:right}
+ #fish-radar .radar-head button{padding:6px 9px;white-space:normal}
+ #field-sheet:has(.preview-history) .section-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+ #field-sheet:has(.preview-history) h2{overflow-wrap:anywhere}
+ #fish-radar .radar-key{font-size:12px;gap:8px}
+ #fish-radar .radar-head,#fish-radar .radar-side{padding:12px}
+ #fish-radar .radar-scope{padding:12px 4px}
+ #fish-radar .radar-flag{top:4px;left:4px;padding:3px 6px;font-size:10px}
+ #fish-radar .radar-actions{gap:10px}
+ #preview-metrics article button{min-height:44px}
+}
