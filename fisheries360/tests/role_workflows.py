@@ -116,6 +116,11 @@ def chain():
         stock=1000,
         initialWeight=10,
     )
+    add("manager","speciesPlans",date=day,batchId=batch,seedSource="QA",stage="Grow-out",
+        targetDate="2027-12-01",targetWeight=1000,downsideWeight=800,expectedSurvival=90,
+        downsideSurvival=75,saleBasis="Per kg",expectedPrice=100,marketNotes="QA")
+    api("viewer","records/alertEvents",{},403)
+    api("specialist","records/alertEvents",{},403)
     add("operator", "feed", date=day, batchId=batch, itemId=item, quantity=2)
     add(
         "operator",
@@ -253,6 +258,14 @@ def chain():
                 timeout=8,
             )
 
+        def beat(percent):
+            return requests.post(base + "/api/iot/heartbeat",
+                json={"batteryPercent": percent, "signalDbm": -74},
+                headers={"Authorization": "Bearer " + token}, timeout=8)
+        assert beat(81).ok and beat(101).status_code == 400
+        state = api("manager", "state")
+        history = next(d["history"] for d in state["iot"]["devices"] if d["id"] == dev)
+        assert len(history) == 1 and history[0]["battery"] == 81 and history[0]["signal"] == -74
         first = send()
         assert first.ok, first.text
         assert send().json()["replayed"]
@@ -435,6 +448,53 @@ def flows(pages, exe, directory, environment):
 
     # Scan a printed cage label across accounts without granting any extra rights.
     import cv2, numpy as np
+    p = pages["admin"]
+    def configured(route):
+        response = route.fetch()
+        state = response.json()
+        state["weatherSettings"] = [dict(id="qa",provider="Open-Meteo non-commercial",locationName="Bhopal")]
+        route.fulfill(response=response,json=state)
+    model = dict(locationName="Bhopal",fetchedAt="2026-12-22T12:00:00Z",
+        forecast=dict(timezone="Asia/Kolkata",current=dict(temperature_2m=26,weather_code=61,is_day=1,time="2026-12-22T12:00"),
+        daily=dict(time=["2026-12-"+str(d) for d in range(22,29)],weather_code=[61]*7,precipitation_sum=[6]*7,
+        temperature_2m_max=[29]*7,temperature_2m_min=[17]*7,precipitation_probability_max=[80]*7,wind_speed_10m_max=[9]*7)))
+    p.route("**/api/state",configured)
+    p.route("**/api/weather",lambda route: route.fulfill(json=model))
+    visit("admin","weather")
+    p.wait_for_selector(".weather-day",timeout=8000)
+    assert p.locator(".weather-day").count()==7
+    assert "26" in p.inner_text(".weather-temperature")
+    with p.expect_response("**/api/weather"):
+        p.click("#fetch-weather")
+    p.unroute("**/api/weather")
+    p.unroute("**/api/state")
+    print("Automatic and manual seven-day forecast passed with fixture")
+    p = visit("admin","insights")
+    for group in ["unit","species","batch"]:
+        p.select_option("#compare-by",group)
+        assert p.locator("#report-body td").count()>0
+    assert "Expenses" in p.text_content("#report-body")
+    assert "99.7%" in p.text_content("#report-body")
+    assert p.locator("#report-body table").nth(1).locator("td").all_text_contents()[3:8]==["900","20","520","800","-80"]
+    with p.expect_download() as result:
+        p.click("#bi-export")
+    assert "Performance to date" in result.value.path().read_text(encoding="utf8")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/insights-"+("phone" if mobile else "desktop")+".png")
+    p = visit("specialist","insights")
+    assert "Expenses" not in p.text_content("#report-body")
+    assert not p.locator("#bi-export").count()
+    p = visit("viewer","incidents")
+    assert not p.locator("[data-event]").count()
+    for role,status in [("manager","Acknowledged"),("admin","Escalated"),("manager","Resolved")]:
+        p = visit(role,"incidents")
+        p.locator('[data-event="'+status+'"]').first.click()
+        p.fill(".bi-form input[name=owner]","QA shift")
+        p.fill(".bi-form textarea","Verify oxygen")
+        p.click(".bi-form button")
+        p.wait_for_selector("#field-sheet",state="hidden",timeout=5000)
+    assert api("viewer","state")["alertEvents"][-1]["status"]=="Resolved"
+    print("Report grouping, export, financial visibility, alert handoff and resolution passed")
     p = visit("manager","ponds")
     if "--capture" in sys.argv:
         p.screenshot(path="data/qa/map-"+("phone" if mobile else "desktop")+".png")

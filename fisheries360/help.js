@@ -9,6 +9,16 @@ Object.assign(definitions, {
 
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
+  "Monitoring and decisions": [
+    ["Alert response","Each unit and measurement has a shared activity history. The deadline starts when you acknowledge or escalate.",
+      "Name the responsible person or team and record what they should check. Review overdue checks in the app. No message is sent automatically.","incidents"],
+    ["Device health","Each gateway keeps its latest 60 contacts. Battery and signal are optional fields in the heartbeat.",
+      "Check when values were reported. A simulated contact is labelled separately. Confirm calibration dates before relying on a channel.","iot"],
+    ["Forecasts","With a provider enabled, the overview and weather screen check the configured location every ten minutes while visible.",
+      "Use the seven-day rain forecast to plan visits. The temperature is for outdoor air. Measure the water separately.","weather"],
+    ["Batch comparisons","FCR compares feed with net growth. Survival includes fish removed in recorded catches.",
+      "Compare species or units and investigate missing samples. The original target uses stocked count, planned survival and target weight. Compare this with caught weight plus the remaining forecast.","insights"]
+  ],
   "First steps": [
     ["Farm map", "Open My farm · map to see ponds, square cages and tanks. Positions are grouped by row and sorted by number.",
      "Choose Add unit or Edit unit. Give each location its own position such as A1 or A2. A 6 m square cage occupies 0.0036 ha.", "ponds"],
@@ -78,6 +88,11 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-22",title:"Water response and production analysis",items:[
+    ["Alert centre","Assign a check, escalate overdue work and record what was verified.","incidents"],
+    ["Device health","Review contacts, reported battery and signal, detected channels and calibration dates.","iot"],
+    ["Production insights","Compare output, targets and permitted financial figures. Export reports with the required permissions.","insights"]
+  ]},
   {date:"2026-12-22",title:"Daily work and farm maps",items:[
     ["Overview","Role-specific priorities and quick recording use your permissions at the selected farm.","overview"],
     ["Farm map","Locate units, review stock and water, and print QR labels for ponds, square cages and tanks.","ponds"]

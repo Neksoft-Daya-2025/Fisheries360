@@ -1,6 +1,7 @@
 use super::*;
 pub const KINDS: &[&str] = &[
     "monitoringProfiles",
+    "alertEvents",
     "waterActions",
     "fishObservations",
     "calibrations",
@@ -87,6 +88,25 @@ pub fn apply(d: &Value, k: &str, v: &Value) -> Result<Value> {
                 }
             }
             Ok(r)
+        }
+        "alertEvents" => {
+            let pond = reference(d, "ponds", v, "pondId")?;
+            let metric = s(v, "metric")?;
+            if !METRICS.iter().any(|m| m.0 == metric) {
+                return Err("Unknown alert metric.".into());
+            }
+            let status = choice(v, "status", &["Acknowledged", "Escalated", "Resolved"])?;
+            let last = rows(d, k).iter().rev().find(|r| r["pondId"] == pond["id"] && r["metric"] == metric);
+            if last.map(|r| &r["id"]).unwrap_or(&Value::Null) != &v["previousId"] {
+                return Err("Alert changed. Refresh and try again.".into());
+            }
+            let open = last.is_some_and(|r| r["status"] != "Resolved");
+            if open == (status == "Acknowledged") {
+                return Err("Acknowledge once before escalating or resolving.".into());
+            }
+            Ok(json!({"date":on,"pondId":pond["id"],"metric":metric,"status":status,
+                "previousId":v["previousId"],"owner":s(v,"owner")?,"note":s(v,"note")?,
+                "responseMinutes":n(v,"responseMinutes",1.,10080.)?}))
         }
         "waterActions" => {
             let p = reference(d, "ponds", v, "pondId")?;

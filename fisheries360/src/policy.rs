@@ -19,7 +19,7 @@ pub const RESOURCES: &[&str] = &[
 ];
 pub fn resource(kind: &str) -> Option<&'static str> {
     Some(match kind {
-        "speciesPlans" | "monitoringProfiles" | "waterActions" | "fishObservations"
+        "speciesPlans" | "monitoringProfiles" | "alertEvents" | "waterActions" | "fishObservations"
         | "weatherReadings" | "ponds" | "batches" | "samples" | "mortality" | "feed"
         | "readings" | "treatments" | "harvests" => "production",
         "farmProfiles" => "setup",

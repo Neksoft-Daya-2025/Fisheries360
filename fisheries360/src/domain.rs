@@ -31,6 +31,7 @@ pub const COLLECTIONS: &[&str] = &[
     "farmProfiles",
     "speciesPlans",
     "monitoringProfiles",
+    "alertEvents",
     "waterActions",
     "fishObservations",
     "calibrations",

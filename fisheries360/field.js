@@ -37,7 +37,8 @@ function bindField(){
   on("field-add",openQuickRecord);
   on("field-alerts",()=>{
     const rows=waterAlerts();
-    fieldSheet("Water alerts · "+rows.length,rows.map(a=>`<a href="#monitoring" data-pond="${esc(a.pond.id)}" data-metric="${a.key}"><strong>${esc(a.pond.name)} · ${esc(a.label)}</strong><span>${esc(a.status)}${a.r?" · "+num(a.value)+" "+esc(a.unit):""}</span></a>`).join("")||"<p>No active water alerts.</p>");
+    fieldSheet("Water alerts · "+rows.length,'<a href="#incidents" id="alert-log">Open alert centre</a>'+(rows.map(a=>`<a href="#monitoring" data-pond="${esc(a.pond.id)}" data-metric="${a.key}"><strong>${esc(a.pond.name)} · ${esc(a.label)}</strong><span>${esc(a.status)}${a.r?" · "+num(a.value)+" "+esc(a.unit):""}</span></a>`).join("")||"<p>No active water alerts.</p>"));
+    document.querySelector("#alert-log").onclick=()=>document.querySelector("#field-sheet").close();
   });
   on("theme-toggle",async()=>{
     const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";

@@ -1080,3 +1080,21 @@ fn layout_slots_are_unique_and_small_cages_retain_their_type() {
     assert_eq!(d["ponds"][0]["unitType"],"Square cage");
     assert_eq!(d["ponds"][0]["layoutSlot"],"B3");
 }
+
+#[test]
+fn incident_history_requires_current_predecessor() {
+    let (mut d,pond,_,_)=fixture();
+    let mut v=json!({"pondId":pond,"date":"2026-12-01","metric":"temperature","owner":"Shift lead",
+        "status":"Resolved","note":"Recheck probe","responseMinutes":30});
+    assert!(apply(&mut d,"alertEvents",&v,"tester").is_err());
+    v["status"]=json!("Acknowledged");
+    let first=add(&mut d,"alertEvents",v.clone());
+    v["status"]=json!("Escalated");
+    assert!(apply(&mut d,"alertEvents",&v,"tester").is_err());
+    v["previousId"]=first["id"].clone();
+    let second=add(&mut d,"alertEvents",v.clone());
+    v["status"]=json!("Resolved");
+    v["previousId"]=second["id"].clone();
+    add(&mut d,"alertEvents",v);
+    assert_eq!(rows(&d,"alertEvents").len(),3);
+}

@@ -111,7 +111,7 @@ function authScreen(setup = false, message = "") {
   fieldIdentity=null; reminderKey=""; accountData={profile:{},farms:[],history:[]}; teamData={invites:[],history:[]};
   stopWaterPreview();
   mfaEnrollment=null; mfaRecovery=[]; mfaStatus={};
-  weatherSnapshot=null; weatherFarm=null; monitoringPond="";
+  forecastKey=""; weatherSnapshot=null; weatherFarm=null; monitoringPond="";
   onboardingData={steps:[],currentStep:0,version:0};harvestRows=[];fishCycleDraft=null;
   document.querySelector("#record-dialog").close();
   document.querySelector("#fields").innerHTML="";
@@ -212,6 +212,8 @@ const workspaceSections = [
     ["Fish health","fish","fishMonitoring"],
     ["Weather","weather","weather"],
     ["IoT command centre","signal","iot"],
+    ["Alert centre","bell","incidents"],
+    ["Production insights","chart","insights"],
     ["Tasks","checklist","tasks"],
     ["Approvals","document","documents"]
   ]],
@@ -533,6 +535,7 @@ function render() {
   bindWaterPreview();
   bindField();
   bindFarmBoard(k);
+  bindInsights(k);
   const rail=document.querySelector(".farm-home .unit-grid");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();
@@ -948,7 +951,7 @@ async function refresh({ silent = false } = {}) {
     if (user.role === "admin" && ["memberships", "users", "accountManagement"].includes(current()))
       users = await api("/api/users");
     data = await api("/api/state");
-    if (current() === "portfolio") portfolioRows = await api("/api/portfolio");
+    if (["portfolio","insights"].includes(current())) portfolioRows = await api("/api/portfolio");
     await loadEnterprise();
     render();
     if (!silent) toast("Farm records refreshed.");

@@ -2,7 +2,9 @@
 use crate::*;
 
 pub fn schema(c: &Connection) -> ApiResult<()> {
-    c.execute_batch("CREATE TABLE IF NOT EXISTS device_contacts(farm_id INTEGER NOT NULL REFERENCES farms(id),device_id TEXT NOT NULL,last_seen TEXT NOT NULL,simulated INTEGER NOT NULL CHECK(simulated IN(0,1)),PRIMARY KEY(farm_id,device_id));").map_err(internal)
+    c.execute_batch("CREATE TABLE IF NOT EXISTS device_contacts(farm_id INTEGER NOT NULL REFERENCES farms(id),device_id TEXT NOT NULL,last_seen TEXT NOT NULL,simulated INTEGER NOT NULL CHECK(simulated IN(0,1)),PRIMARY KEY(farm_id,device_id));
+        CREATE TABLE IF NOT EXISTS contact_log(id INTEGER PRIMARY KEY,farm_id INTEGER NOT NULL REFERENCES farms(id),device_id TEXT NOT NULL,at TEXT NOT NULL,simulated INTEGER NOT NULL,battery REAL,signal REAL,heartbeat INTEGER DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS contact_lookup ON contact_log(farm_id,device_id,id);").map_err(internal)
 }
 
 pub fn gateway(c: &Connection, h: &HeaderMap) -> ApiResult<(i64, String)> {
@@ -12,6 +14,11 @@ pub fn gateway(c: &Connection, h: &HeaderMap) -> ApiResult<(i64, String)> {
 
 pub fn seen(c:&Connection,farm:i64,device:&str,simulated:bool)->ApiResult<()> {
     c.execute("INSERT INTO device_contacts(farm_id,device_id,last_seen,simulated)VALUES(?1,?2,?3,?4)ON CONFLICT(farm_id,device_id)DO UPDATE SET last_seen=excluded.last_seen,simulated=excluded.simulated",params![farm,device,domain::now(),simulated]).map_err(internal)?;
+    c.execute("INSERT INTO contact_log(farm_id,device_id,at,simulated) VALUES(?,?,?,?)",
+        params![farm,device,domain::now(),simulated]).map_err(internal)?;
+    c.execute("DELETE FROM contact_log WHERE farm_id=?1 AND device_id=?2 AND id <=
+        (SELECT id FROM contact_log WHERE farm_id=?1 AND device_id=?2 ORDER BY id DESC LIMIT 1 OFFSET 60)",
+        params![farm,device]).map_err(internal)?;
     Ok(())
 }
 
@@ -22,7 +29,13 @@ pub async fn heartbeat(State(state):State<AppState>,h:HeaderMap,Json(v):Json<Val
         let tx=c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(internal)?;
         let(farm,device)=gateway(&tx,&h)?;
         let d=read(&tx,farm)?;domain::find(&d,"devices",&device).map_err(invalid)?;
-        seen(&tx,farm,&device,v["simulated"]==true)?;tx.commit().map_err(internal)?;
+        seen(&tx,farm,&device,v["simulated"]==true)?;
+        let optional = |key:&str,min,max| if v[key].is_null(){Ok(None)}else{
+            domain::n(&v,key,min,max).map(Some).map_err(invalid)
+        };
+        tx.execute("UPDATE contact_log SET heartbeat=1,battery=?,signal=? WHERE id=last_insert_rowid()",
+            params![optional("batteryPercent",0.,100.)?,optional("signalDbm",-150.,0.)?]).map_err(internal)?;
+        tx.commit().map_err(internal)?;
         Ok(Json(json!({"accepted":true,"deviceId":device,"serverTime":domain::now()})))
     }).await
 }
@@ -76,7 +89,13 @@ pub fn snapshot(c:&Connection,farm:i64,d:&Value)->ApiResult<Value> {
         let age=seen.and_then(|s|chrono::DateTime::parse_from_rfc3339(s).ok()).map(|s|(now-s.with_timezone(&chrono::Utc)).num_seconds().max(0));
         let simulated=contact.as_ref().map(|c|c.1).unwrap_or_else(||last.is_some_and(|r|r["demo"]==true));
         let connection=match age {None=>"No contact",Some(a) if a as f64>offline=>"Offline",Some(_) if simulated=>"Simulation active",Some(_)=>"Gateway active"};
-        devices.push(json!({"id":id,"pondId":dev["pondId"],"connection":connection,"lastSeen":seen,"ageSeconds":age,"offlineSeconds":offline,"simulated":simulated,"lastMeasurementAt":last.map(|r|r["measuredAt"].clone()),"mappingCount":domain::WATER_METRICS.iter().filter(|m|domain::rows(d,"sensorMappings").iter().any(|r|r["deviceId"]==id&&r["metric"]==m.0)).count()}));
+        let mut stmt=c.prepare("SELECT at,simulated,battery,signal,heartbeat FROM contact_log WHERE farm_id=? AND device_id=? ORDER BY id DESC LIMIT 60").map_err(internal)?;
+        let history=stmt.query_map(params![farm,id],|r|Ok(json!({
+            "at":r.get::<_,String>(0)?, "simulated":r.get::<_,bool>(1)?,
+            "battery":r.get::<_,Option<f64>>(2)?, "signal":r.get::<_,Option<f64>>(3)?,
+            "heartbeat":r.get::<_,bool>(4)?
+        }))).map_err(internal)?.collect::<Result<Vec<_>,_>>().map_err(internal)?;
+        devices.push(json!({"id":id,"history":history,"pondId":dev["pondId"],"connection":connection,"lastSeen":seen,"ageSeconds":age,"offlineSeconds":offline,"simulated":simulated,"lastMeasurementAt":last.map(|r|r["measuredAt"].clone()),"mappingCount":domain::WATER_METRICS.iter().filter(|m|domain::rows(d,"sensorMappings").iter().any(|r|r["deviceId"]==id&&r["metric"]==m.0)).count()}));
     }
     Ok(json!({"devices":devices}))
 }

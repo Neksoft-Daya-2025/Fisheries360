@@ -386,3 +386,33 @@
  #field-sheet[open]:has(.unit-label){display:block!important;position:static!important;max-height:none;border:0;box-shadow:none}
  #field-sheet::backdrop{background:white}
 }
+
+.bi,.bi *,.bi-form *{min-width:0;box-sizing:border-box}
+.bi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+.bi-card,.bi-weather{display:block;border:1px solid var(--line,#dae5ed);border-radius:14px;padding:16px;overflow-wrap:anywhere}
+.bi-weather{background:#e7f5fb;color:#10435f;margin-bottom:16px;font-weight:650}
+.bi-card h3,.bi h2{margin:10px 0}
+.bi-card details{max-height:240px;overflow:auto}
+.bi-card summary,.bi>details summary{cursor:pointer;padding:12px 0}
+.bi .bi-warn{color:#a03a16;font-weight:700}
+.bi-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.bi-tools button,.bi-form button,.bi-tools select,.bi-form input,.bi-form textarea{min-height:44px;padding:10px 14px;border:1px solid #bdd0dc;border-radius:9px;max-width:100%;font:inherit}
+.bi-tools button,.bi-form button{background:#10546a;color:white;cursor:pointer}
+.bi-form,.bi-form label,.bi-tools label{display:grid;gap:8px}
+.bi-form{padding:12px;gap:16px}
+.bi-form textarea{min-height:96px}
+.bi-scroll{overflow:auto}
+.bi-scroll table{width:100%;border-collapse:collapse}
+.bi-scroll :is(th,td){padding:12px;text-align:right;font-variant-numeric:tabular-nums}
+.bi-scroll :is(th,td):first-child{text-align:left}
+.bi-scroll th{background:#edf5fa;color:#25445e}
+.bi #report-body h2{margin-top:26px}
+@media(max-width:760px){
+.bi-scroll :is(table,tbody,tr){display:block!important;width:100%!important;min-width:0!important}
+.bi-scroll thead{display:none}
+.bi-scroll tr{padding:10px;border:1px solid #d8e3ec;border-radius:12px;margin-bottom:12px}
+.bi-scroll tr td{display:flex!important;justify-content:space-between;gap:10px;padding:6px;overflow-wrap:anywhere;white-space:normal;width:auto!important}
+.bi-scroll tr td:before{content:attr(data-label);text-align:left;font-weight:600}
+.bi-tools>*{flex:1 1 130px}
+}
+@media print{body:has(#report-body) :is(.sidebar,.header,.bi-tools,.field-nav){display:none!important}.bi-scroll{overflow:visible}.bi-scroll :is(th,td){font-size:9pt;padding:4px}}

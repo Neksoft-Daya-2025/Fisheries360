@@ -248,6 +248,8 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+  if(k==="incidents")return incidentCentre();
+  if(k==="insights")return productionReport();
  if(k==="myAccount")return personalAccount();
  if(k==="accountManagement")return managementAccount();
  if(k==="documentation"||k==="changelog")return teamHelpContent(k);
