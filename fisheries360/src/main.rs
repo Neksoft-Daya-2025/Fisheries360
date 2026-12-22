@@ -748,6 +748,8 @@ fn application(state: AppState) -> Router {
             "/api/periods",
             get(enterprise::periods).post(enterprise::set_period),
         )
+        .route("/qr.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../qr.js").as_slice()) }))
+        .route("/farm.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../farm.js").as_slice()) }))
         .route("/field.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../field.js").as_slice()) }))
         .route("/field.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_bytes!("../field.css").as_slice()) }))
         .route("/app.webmanifest", get(|| async { ([(header::CONTENT_TYPE, "application/manifest+json")], include_bytes!("../app.webmanifest").as_slice()) }))

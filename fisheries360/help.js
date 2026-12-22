@@ -10,6 +10,10 @@ Object.assign(definitions, {
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
   "First steps": [
+    ["Farm map", "Open My farm · map to see ponds, square cages and tanks. Positions are grouped by row and sorted by number.",
+     "Choose Add unit or Edit unit. Give each location its own position such as A1 or A2. A 6 m square cage occupies 0.0036 ha.", "ponds"],
+    ["QR labels", "Open a unit, choose QR label and print. Scan with a phone camera and sign in with an assigned account.",
+     "Labels remain linked when you rename a unit or move it to a new row. Water tests use the selected unit. Feeding uses an active batch.", "ponds"],
     ["Choose your farm", "The farm selector sets which ponds, people and accounts you are working with.",
       "Check the farm name before adding records. Practise in a farm marked DEMO. Ask your administrator for access if a farm is missing.", "overview"],
     ["Set up a farm", "Use the setup guide to record the business, water source and production goals.",
@@ -74,6 +78,10 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-22",title:"Daily work and farm maps",items:[
+    ["Overview","Role-specific priorities and quick recording use your permissions at the selected farm.","overview"],
+    ["Farm map","Locate units, review stock and water, and print QR labels for ponds, square cages and tanks.","ponds"]
+  ]},
   {date:"2026-12-14",title:"Accounts and access",items:[
     ["My account","Use the profile menu to update preferences, review farm access and manage sign-in security.","myAccount"],
     ["Account management","Admins can invite users, reset passwords and revoke sessions. Farm role changes preview the affected user and farm before saving.","accountManagement"]

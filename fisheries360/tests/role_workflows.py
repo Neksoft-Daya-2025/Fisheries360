@@ -1,4 +1,4 @@
-"""Local role acceptance suite. Run from the project root with Chrome, requests and Playwright installed.
+"""Local role acceptance suite. Run from the project root with Chrome, requests, opencv-python and Playwright installed.
 Builds an isolated copy for a test-only loopback port. No existing database or credentials are used.
 """
 
@@ -433,6 +433,66 @@ def flows(pages, exe, directory, environment):
         p.wait_for_load_state("networkidle")
         return updated
 
+    # Scan a printed cage label across accounts without granting any extra rights.
+    import cv2, numpy as np
+    p = visit("manager","ponds")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/map-"+("phone" if mobile else "desktop")+".png")
+    p.click("#add")
+    for name,value in dict(name="East cage",species="Rohu",area="0.0036",oxygenMin="5",layoutSlot="a1").items():
+        p.fill("#f-"+name,value)
+    p.select_option("#f-unitType","Square cage")
+    save(p)
+    p.get_by_role("button",name="Square cage",exact=True).click()
+    card = p.locator(".unit-card:visible").filter(has_text="East cage")
+    card.click()
+    assert "36 m²" in p.inner_text(".unit-detail")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/profile-"+("phone" if mobile else "desktop")+".png")
+    p.click("#unit-qr")
+    image = p.locator(".unit-label svg").screenshot()
+    pixels=cv2.imdecode(np.frombuffer(image,np.uint8),0)
+    detector=cv2.QRCodeDetector()
+    for scale in (1,2,3,0.75):
+        link=detector.detectAndDecode(cv2.resize(pixels,None,fx=scale,fy=scale))[0]
+        if link:
+            break
+    assert link.startswith(base+"/#ponds?farm=1&unit="),link
+    p.click("#back-unit")
+    p.click("#edit-unit")
+    assert p.input_value("#f-layoutSlot")=="A1"
+    p.fill("#f-layoutSlot","B3")
+    save(p)
+    for name in pages:
+        page=pages[name]
+        print('Scanning label',name,flush=True)
+        page.goto(link)
+        page.wait_for_selector(".unit-detail")
+        assert "East cage" in page.inner_text("#sheet-title")
+        assert "B3" in page.inner_text(".unit-detail")
+        assert page.eval_on_selector("#field-sheet","e=>e.scrollWidth<=e.clientWidth+1")
+        assert bool(page.locator("[data-log]").count()) == (name in ["admin","operator","manager"]), name
+        if name=="operator":
+            page.click('[data-log="readings"]')
+            assert page.input_value("#f-pondId")==link.split("unit=")[1]
+            page.click("#close-dialog")
+        else:
+            page.click("#field-sheet .section-head button")
+    p = visit("operator","overview")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/home-"+("phone" if mobile else "desktop")+".png")
+    p.click('.unit-board a[href="#ponds"]')
+    p.locator(".unit-card").filter(has_text="East cage").click()
+    p.click('[data-log="readings"]')
+    p.fill("#f-temperature","25.6")
+    save(p)
+    p=visit("viewer","ponds")
+    p.locator(".unit-card").filter(has_text="East cage").click()
+    assert "25.6" in p.inner_text(".unit-detail")
+    p.click("#unit-events button")
+    p.wait_for_selector("#record-dialog[open]")
+    p.click("#close-dialog")
+    print("Unit map, cage creation, edit, QR decode, scoped actions and roles passed",flush=True)
     p = visit("manager", "expenses")
     p.click("#add")
     p.select_option("#f-category", label="Fuel")

@@ -158,6 +158,25 @@ fn date(v: &Value, k: &str) -> Result<String> {
 fn paise(v: &Value, k: &str) -> Result<i64> {
     Ok((n(v, k, 0.01, 1e9)? * 100.0).round() as i64)
 }
+fn unit_layout(d: &Value, input: &Value, record: &mut Value, existing: Option<&str>) -> Result<()> {
+    if input.get("unitType").is_some() {
+        record["unitType"] = json!(choice(input,"unitType",&["Pond","Square cage","Tank"])?);
+    }
+    if let Some(slot) = input.get("layoutSlot") {
+        let label = slot.as_str().ok_or("Invalid map position")?.trim().to_ascii_uppercase();
+        if !label.is_empty() {
+            if !matches!(label.as_bytes(), [b'A'..=b'Z', b'1'..=b'9'] | [b'A'..=b'Z', b'1'..=b'9', b'0'..=b'9']) {
+                return Err("Use a map position from A1 to Z99.".into());
+            }
+            if rows(d,"ponds").iter().any(|p| p["layoutSlot"] == label && p["id"].as_str() != existing) {
+                return Err("This map position is already occupied.".into());
+            }
+        }
+        record["layoutSlot"] = json!(label);
+    }
+    Ok(())
+}
+
 fn choice(v: &Value, k: &str, values: &[&str]) -> Result<String> {
     let t = s(v, k)?;
     if !values.contains(&t.as_str()) {
@@ -301,7 +320,9 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         "ponds" => {
             let name = s(v, "name")?;
             unique(d, k, &name)?;
-            json!({"name":name,"species":s(v,"species")?,"area":n(v,"area",0.01,1e6)?,"oxygenMin":n(v,"oxygenMin",0.1,20.0)?,"oxygen":null,"ph":null,"temp":null})
+            let mut unit = json!({"name":name,"species":s(v,"species")?,"area":n(v,"area",0.000001,1e6)?,"oxygenMin":n(v,"oxygenMin",0.1,20.0)?,"oxygen":null,"ph":null,"temp":null});
+            unit_layout(d,v,&mut unit,None)?;
+            unit
         }
         "inventory" => {
             let name = s(v, "name")?;
@@ -715,7 +736,8 @@ pub fn update_master(d: &mut Value, k: &str, key: &str, v: &Value, actor: &str) 
         "costCentres" | "projects" => {},
         "ponds" => {
             record["species"] = json!(s(v, "species")?);
-            record["area"] = json!(n(v, "area", 0.01, 1e6)?);
+            record["area"] = json!(n(v, "area", 0.000001, 1e6)?);
+            unit_layout(d,v,&mut record,Some(key))?;
             record["oxygenMin"] = json!(n(v, "oxygenMin", 0.1, 20.0)?);
         }
         "employees" => {

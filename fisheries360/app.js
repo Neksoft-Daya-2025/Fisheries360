@@ -72,7 +72,7 @@ function toast(message) {
   toast.timer = setTimeout(() => (el.style.display = "none"), 5000);
 }
 const current = () => {
-  const k = location.hash.slice(1);
+  const k = location.hash.slice(1).split("?")[0];
   return k === "reports" || definitions[k] ? k : "overview";
 };
 const canWrite = (k) => {
@@ -169,6 +169,8 @@ async function loadWorkspace() {
     throw new Error(
       "No farms are assigned to your account. Contact your administrator.",
     );
+  const linkedFarm=unitTarget()?.farm;
+  if(farms.some(f=>f.id===linkedFarm))selectedFarm=linkedFarm;
   data = await api("/api/state");
   users = user.role === "admin" ? await api("/api/users") : [];
   portfolioRows = await api("/api/portfolio");
@@ -205,6 +207,7 @@ async function switchFarm(id) {
 const workspaceSections = [
   ["Daily work", [
     ["Farm overview","grid","overview"],
+    ["My farm · map","fish","ponds"],
     ["Water quality","water","monitoring"],
     ["Fish health","fish","fishMonitoring"],
     ["Weather","weather","weather"],
@@ -213,11 +216,11 @@ const workspaceSections = [
     ["Approvals","document","documents"]
   ]],
   ["Farm operations", [
-    ["Ponds & fish stock","fish","ponds batches speciesPlans samples mortality"],
+    ["Fish & production","fish","batches speciesPlans samples mortality"],
     ["Feed & treatments","box","feed treatments fishObservations"],
     ["Water & weather logs","water","readings waterActions monitoringProfiles weatherReadings weatherSettings"],
     ["Sensors & gateways","signal","devices deviceProfiles sensorMappings calibrations"],
-    ["Harvest planning","trend","harvestPlanner harvests"],
+    ["Catch planning","trend","harvestPlanner harvests"],
     ["Stockroom","box","inventory stockAdjustments"],
     ["Equipment","settings","assets maintenance depreciationSchedules depreciationEntries"]
   ]],
@@ -258,6 +261,7 @@ const navigationIndex = new Map(navigationGroups.flatMap(group => group.keys.map
 const menuKeywords = {
   myAccount:"profile password settings photo appearance language notifications account security",
   accountManagement:"team invite login access users reset password devices",
+  ponds:"pond tank cage unit layout qr label map",
   monitoring:"oxygen dissolved oxygen do ph ammonia turbidity temperature clarity water quality",
   fishMonitoring:"camera sonar fish count location tracking health",
   iot:"iot sensors gateway simulation simulator mqtt telemetry",
@@ -425,7 +429,7 @@ function updateResults() {
 }
 function render() {
   if (!data || !user) return;
-  const railPosition=document.querySelector(".pond-rail")?.scrollLeft||0;
+  const railPosition=document.querySelector(".farm-home .unit-grid")?.scrollLeft||0;
   const k = current(),
     def = definitions[k],
     farm = farms.find((f) => f.id === selectedFarm),
@@ -437,7 +441,7 @@ function render() {
         ? "Performance & reports"
         : def.title;
   document.querySelector("#app").innerHTML =
-    `<div class="shell"><button class="skip-link" id="skip-content" type="button">Skip to main content</button><aside class="sidebar" id="workspace-sidebar"><div class="sidebar-heading sidebar-brand sidebar-logo"><a class="brand" href="#overview" aria-label="Fisheries 360 overview"><span class="brand-icon">${smartIcon("fish")}</span><span>Fisheries<b>360</b></span></a><button id="toggle-nav" class="nav-toggle" type="button" aria-label="Toggle workspace navigation" aria-controls="workspace-navigation" aria-expanded="false">${uiIcon("menu")}</button></div><div class="sidebar-live"><strong>${data.demo ? "DEMO WORKSPACE" : "FARM WORKSPACE"}</strong><span>${num(list("ponds").length)} ponds</span></div><nav class="sidebar-menu" id="workspace-navigation" aria-label="Workspace navigation"><div class="menu-filter"><i class="ti ti-search" aria-hidden="true"></i><input id="menu-search" type="search" aria-label="Find a workspace page" aria-controls="menu-results" placeholder="Find a page…" autocomplete="off"></div><div id="menu-results">${nav()}</div></nav><div class="sidebar-bottom"><span class="connection">${esc(data.access?.role || user.role)} · INR (₹)</span></div></aside><div class="workspace page-wrapper"><header class="header"><div class="breadcrumb"><a href="#overview" aria-label="Farm overview"><i class="ti ti-smart-home" aria-hidden="true"></i></a><span aria-hidden="true">/</span>${esc(navigationIndex.get(k)?.section === "Daily work" ? "Daily work" : navigationIndex.get(k)?.title || def?.group || "Workspace")}<span aria-hidden="true"> / </span><strong>${esc(title)}</strong></div><div class="header-right"><label class="farm-picker"><span>FARM</span><select id="farm-select" aria-label="Select farm">${farms.map((f) => `<option value="${f.id}" ${f.id === selectedFarm ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>${accountMenu()}<button id="logout" class="text-button">Sign out</button></div></header><button id="field-sync" hidden></button><main id="workspace-content" class="${k==="overview"?"farm-home":"module-page"}" tabindex="-1">${data.demo ? '<div class="demo-notice" role="status"><strong>DEMONSTRATION WORKSPACE</strong><span>Sample records and simulated readings. Live forecasts are labelled.</span></div>' : ""}<div class="page-head page-header"><div>${k==="overview"?"":`<div class="module-context">${uiIcon(navigationIndex.get(k)?.icon||"grid")}${esc(navigationIndex.get(k)?.section||def?.group||"Workspace")} <span aria-hidden="true">/</span> ${esc(farm?.name)}</div>`}<h1>${esc(title)}</h1><p class="subtitle">${def?.description || (k==="reports" ? "Review income, expenses, balances and production for the selected farm." : "Review pond conditions, growth and harvest plans.")}</p></div><div class="actions">${k==="overview" && canReadModule("harvestPlanner") ? '<a class="btn harvest-shortcut" href="#harvestPlanner"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Harvest planner</a>' : ""}${def && !def.control && canReadModule(k) && canExport(k) ? `<button class="btn" id="export">${uiIcon("download")}Export CSV</button>` : `<button class="btn" id="refresh">${uiIcon("refresh")}Refresh</button>`}${def?.fields && canReadModule(k) && canWrite(k) ? `<button class="primary btn" id="add">${uiIcon("plus")}Add record</button>` : ""}${k === "reports" && canBackupFarm() ? `<button id="backup">${uiIcon("download")}Farm backup</button>` : ""}</div></div>${pondDeck(k)}${!canReadModule(k) ? '<section class="panel"><h2>Access restricted</h2></section>' : def?.control ? enterpriseContent(k) : k === "overview" ? dashboard() : k === "reports" ? reports() : register(k)}<div class="footer-note"><span>Fisheries 360 · ${esc(farm?.name)} · INR</span><span>Local workspace · Data sources labelled</span></div></main></div>${fieldDock(k)}</div>`;
+    `<div class="shell"><button class="skip-link" id="skip-content" type="button">Skip to main content</button><aside class="sidebar" id="workspace-sidebar"><div class="sidebar-heading sidebar-brand sidebar-logo"><a class="brand" href="#overview" aria-label="Fisheries 360 overview"><span class="brand-icon">${smartIcon("fish")}</span><span>Fisheries<b>360</b></span></a><button id="toggle-nav" class="nav-toggle" type="button" aria-label="Toggle workspace navigation" aria-controls="workspace-navigation" aria-expanded="false">${uiIcon("menu")}</button></div><div class="sidebar-live"><strong>${data.demo ? "DEMO WORKSPACE" : "FARM WORKSPACE"}</strong><span>${num(list("ponds").length)} units</span></div><nav class="sidebar-menu" id="workspace-navigation" aria-label="Workspace navigation"><div class="menu-filter"><i class="ti ti-search" aria-hidden="true"></i><input id="menu-search" type="search" aria-label="Find a workspace page" aria-controls="menu-results" placeholder="Find a page…" autocomplete="off"></div><div id="menu-results">${nav()}</div></nav><div class="sidebar-bottom"><span class="connection">${esc(data.access?.role || user.role)} · INR (₹)</span></div></aside><div class="workspace page-wrapper"><header class="header"><div class="breadcrumb"><a href="#overview" aria-label="Farm overview"><i class="ti ti-smart-home" aria-hidden="true"></i></a><span aria-hidden="true">/</span>${esc(navigationIndex.get(k)?.section === "Daily work" ? "Daily work" : navigationIndex.get(k)?.title || def?.group || "Workspace")}<span aria-hidden="true"> / </span><strong>${esc(title)}</strong></div><div class="header-right"><label class="farm-picker"><span>FARM</span><select id="farm-select" aria-label="Select farm">${farms.map((f) => `<option value="${f.id}" ${f.id === selectedFarm ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>${accountMenu()}<button id="logout" class="text-button">Sign out</button></div></header><button id="field-sync" hidden></button><main id="workspace-content" class="${k==="overview"?"farm-home":"module-page"}" tabindex="-1">${data.demo ? '<div class="demo-notice" role="status"><strong>DEMONSTRATION WORKSPACE</strong><span>Sample records and simulated readings. Live forecasts are labelled.</span></div>' : ""}<div class="page-head page-header"><div>${k==="overview"?"":`<div class="module-context">${uiIcon(navigationIndex.get(k)?.icon||"grid")}${esc(navigationIndex.get(k)?.section||def?.group||"Workspace")} <span aria-hidden="true">/</span> ${esc(farm?.name)}</div>`}<h1>${esc(title)}</h1><p class="subtitle">${def?.description || (k==="reports" ? "Review income, expenses, balances and production for the selected farm." : "Review today’s priorities, stock and catch plans.")}</p></div><div class="actions">${k==="overview" && canReadModule("harvestPlanner") ? '<a class="btn harvest-shortcut" href="#harvestPlanner"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Catch planner</a>' : ""}${def && !def.control && canReadModule(k) && canExport(k) ? `<button class="btn" id="export">${uiIcon("download")}Export CSV</button>` : `<button class="btn" id="refresh">${uiIcon("refresh")}Refresh</button>`}${def?.fields && canReadModule(k) && canWrite(k) ? `<button class="primary btn" id="add">${uiIcon("plus")}${k==="ponds"?"Add unit":"Add record"}</button>` : ""}${k === "reports" && canBackupFarm() ? `<button id="backup">${uiIcon("download")}Farm backup</button>` : ""}</div></div>${k==="ponds"&&canReadModule(k)?farmBoard(true):""}${!canReadModule(k) ? '<section class="panel"><h2>Access restricted</h2></section>' : def?.control ? enterpriseContent(k) : k === "overview" ? dashboard() : k === "reports" ? reports() : register(k)}<div class="footer-note"><span>Fisheries 360 · ${esc(farm?.name)} · INR</span><span>Local workspace · Data sources labelled</span></div></main></div>${fieldDock(k)}</div>`;
   // Contextual shortcuts must follow the same farm permissions as the sidebar.
   document.querySelectorAll('main a[href^="#"]').forEach(link => {
     if (link.hash && !canReadModule(link.hash.slice(1))) link.remove();
@@ -528,7 +532,8 @@ function render() {
   bindIot();
   bindWaterPreview();
   bindField();
-  const rail=document.querySelector(".pond-rail");
+  bindFarmBoard(k);
+  const rail=document.querySelector(".farm-home .unit-grid");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();
   if(k==="documentation"||k==="changelog")bindTeamHelp(k);
@@ -640,7 +645,7 @@ function openForm(k, id = null) {
         input.placeholder = "Leave empty to keep current password";
       } else
         input.value =
-          f.key === "dailyRate"
+          f.key === "unitType" ? editing.unitType||"Pond" : f.key === "dailyRate"
             ? Number(editing.dailyRatePaise) / 100
             : (editing[f.key] ?? "");
     }
@@ -965,7 +970,9 @@ window.addEventListener("hashchange", () => {
   toDate = "";
   pageNumber = 1;
   if (location.hash.startsWith("#join="))return location.reload();
-  if (current() === "portfolio" && user) refresh({silent:true});
+  const linked=unitTarget();
+  if(linked&&data&&linked.farm!==selectedFarm&&farms.some(f=>f.id===linked.farm))return switchFarm(linked.farm);
+  if ((linked || current() === "portfolio") && user) refresh({silent:true});
   else render();
 });
 initialize();

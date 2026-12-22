@@ -1060,3 +1060,23 @@ fn invoice_tax_supplements_reconcile_payables_and_block_unsafe_reversals(){
  let remit=add(&mut d,"taxRemittances",json!({"date":"2026-12-03","assessmentId":wh["id"],"amount":20,"reference":"Demo challan"}));assert!(reverse_financial(&mut d,"invoiceTaxes",wh["id"].as_str().unwrap(),"2026-12-04","test","tester").is_err());
  for (k,r) in [("taxRemittances",remit),("payments",payment),("invoiceTaxes",wh),("invoiceTaxes",tax)]{reverse_financial(&mut d,k,r["id"].as_str().unwrap(),"2026-12-04","Reviewed correction","tester").unwrap();}assert_eq!(finance::outstanding(&d,"purchases",purchase["id"].as_str().unwrap()).unwrap(),100000);
 }
+
+#[test]
+fn layout_slots_are_unique_and_small_cages_retain_their_type() {
+    let mut d = doc();
+    let mut input = json!({"name":"East","species":"Rohu","unitType":"Square cage",
+        "layoutSlot":"a1","area":0.0036,"oxygenMin":5});
+    let unit = add(&mut d,"ponds",input.clone());
+    assert_eq!(unit["layoutSlot"],"A1");
+    input["name"]=json!("West");
+    assert!(apply(&mut d,"ponds",&input,"tester").is_err());
+    input["layoutSlot"]=json!("A0");
+    assert!(apply(&mut d,"ponds",&input,"tester").is_err());
+    input["layoutSlot"]=json!("B3");
+    input["unitType"]=json!("Boat");
+    assert!(apply(&mut d,"ponds",&input,"tester").is_err());
+    input.as_object_mut().unwrap().remove("unitType");
+    update_master(&mut d,"ponds",unit["id"].as_str().unwrap(),&input,"tester").unwrap();
+    assert_eq!(d["ponds"][0]["unitType"],"Square cage");
+    assert_eq!(d["ponds"][0]["layoutSlot"],"B3");
+}

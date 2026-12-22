@@ -53,17 +53,19 @@ const definitions = {
     ],
   },
   ponds: {
-    title: "Ponds & tanks",
+    title: "Ponds, cages & tanks",
     group: "Production",
     icon: "▦",
     description: "Culture units, species and pond-specific oxygen limits.",
     fields: [
       ...named,
       field("species", "Species"),
-      field("area", "Area (ha)", "number"),
+      field("unitType","Unit type","select",["Pond","Square cage","Tank"]),
+      {...field("layoutSlot","Map position (A1 to Z99)"),optional:true},
+      {...field("area", "Area (ha) · 36 m² = 0.0036 ha", "number"),min:0.000001,step:0.000001},
       field("oxygenMin", "Minimum oxygen alert (mg/L)", "number"),
     ],
-    columns: ["name", "species", "area", "oxygenMin"],
+    columns: ["name", "unitType", "layoutSlot", "species", "area", "oxygenMin"],
   },
   batches: {
     title: "Stocking & batches",
@@ -73,7 +75,7 @@ const definitions = {
       "Start a culture cycle and follow live population through harvest.",
     fields: [
       ...named,
-      relation("pondId", "Pond", "ponds"),
+      relation("pondId", "Pond, cage or tank", "ponds"),
       field("species", "Species"),
       when,
       field("stock", "Stocking count", "integer"),
@@ -123,7 +125,7 @@ const definitions = {
     description:
       "Record measured water conditions; readings are not simulated.",
     fields: [
-      relation("pondId", "Pond", "ponds"),
+      relation("pondId", "Pond, cage or tank", "ponds"),
       when,
       field("oxygen", "Dissolved oxygen (mg/L)", "number"),
       field("ph", "pH", "number"),
@@ -166,7 +168,7 @@ const definitions = {
     ],
   },
   harvests: {
-    title: "Harvest register",
+    title: "Catch register",
     group: "Production",
     icon: "⊞",
     description: "Partial and final harvests with count and saleable weight.",
@@ -409,7 +411,7 @@ const definitions = {
     description: "Assign and track pond-level work.",
     fields: [
       field("name", "Activity"),
-      relation("pondId", "Pond", "ponds"),
+      relation("pondId", "Pond, cage or tank", "ponds"),
       field("dueDate", "Due date", "date"),
       field("owner", "Assigned to"),
     ],
@@ -423,7 +425,7 @@ const definitions = {
       "Register devices and issue tokens for the local HTTP gateway. Hardware-specific protocol adapters are required.",
     fields: [
       ...named,
-      relation("pondId", "Pond", "ponds"),
+      relation("pondId", "Pond, cage or tank", "ponds"),
       field("protocol", "Protocol", "select", [
         "HTTP gateway",
         "MQTT adapter",
@@ -481,7 +483,9 @@ const labels = {
   pondCount: "Ponds",
   liveStock: "Live stock",
   disabled: "Account status",
-  pondId: "Pond",
+  pondId: "Unit",
+  unitType: "Unit type",
+  layoutSlot: "Position",
   batchId: "Batch",
   itemId: "Stock item",
   supplierId: "Supplier",
@@ -583,6 +587,8 @@ function outstanding(kind, r) {
 }
 
 function valueFor(k, r, c) {
+  if(k==="ponds" && c==="area")return Number(r.area).toLocaleString("en-IN",{maximumFractionDigits:6});
+  if(k==="ponds" && c==="unitType")return r.unitType||"Pond";
   const monitored=monitoringValue(k,r,c);if(monitored!==undefined)return monitored;
   const financial=financeValue(k,r,c);if(financial!==undefined)return financial;
   const commerce = commerceValue(k, r, c);
@@ -780,7 +786,7 @@ function dashboard() {
   const finance = hasPermission("finance.read");
   const audit = hasPermission("audit.read");
   if (!hasPermission("production.read")) {
-    return `<section class="panel"><h2>Farm workspace</h2><div class="actions">${["tasks","inventory","iot","employees","reports","documents","myWorkspace"].filter(canReadModule).map(k => `<a class="text-button" href="#${k}">${esc(definitions[k]?.title || "Performance & reports")} →</a>`).join("")}</div></section>`;
+    return `${roleHome()}<section class="panel"><h2>Farm workspace</h2><div class="actions">${["tasks","inventory","iot","employees","reports","documents","myWorkspace"].filter(canReadModule).map(k => `<a class="text-button" href="#${k}">${esc(definitions[k]?.title || "Performance & reports")} →</a>`).join("")}</div></section>`;
   }
   const active = list("batches").filter((b) => !b.closed && liveCount(b) > 0);
   const low = list("inventory").filter((i) => i.quantity < i.minimum);
@@ -797,7 +803,7 @@ function dashboard() {
       `${num(i.quantity)} ${i.unit} remaining. Reorder level ${num(i.minimum)}.`,
     ]),
   ];
-  return `${waterPreviewPanel()}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered ponds`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").length),"Recorded across all ponds","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
+  return `${waterPreviewPanel()}${roleHome()}${farmBoard(false)}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered units`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").length),"Recorded across all ponds","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
     active.length
       ? table(
           ["Batch / pond", "Live count", "Latest avg wt", "Recorded feed"],
