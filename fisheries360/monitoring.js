@@ -42,8 +42,8 @@ function metricReadings(p,key){return list('readings').filter(r=>r.pondId===p.id
 function waterBreach(value,min,max) {
  return Number.isFinite(min)&&value<min?'Below limit':Number.isFinite(max)&&value>max?'Above limit':null;
 }
-function metricState(p,key,now=Date.now()){
- const readings=metricReadings(p,key),r=readings.at(-1),profile=pondProfile(p),min=profile[key+'Min'],max=profile[key+'Max'];
+function metricState(p,key,now=Date.now(),readings=metricReadings(p,key)){
+ const r=readings.at(-1),profile=pondProfile(p),min=profile[key+'Min'],max=profile[key+'Max'];
  if(!r)return {status:'Not measured',r:null,min,max};
  const value=r[key],stale=now-measurementTime(r)>Number(profile.staleMinutes||360)*60000;
  const breach=v=>waterBreach(v,min,max);
@@ -75,25 +75,317 @@ function monitoringSummary(){
   </section>`;
 }
 function monitoringValue(k,r,c){if(k==='devices'&&c==='status'&&data.iot){const status=data.iot.devices.find(x=>x.id===r.id);return status?esc(status.connection):'No contact';}if(k==='devices'&&c==='status'){const latest=[...list('readings'),...list('fishObservations')].filter(x=>x.deviceId===r.id).sort((a,b)=>String(b.createdAt||'').localeCompare(a.createdAt||''))[0];return latest?.demo?'Demo simulation':!latest?'Not connected':Date.now()-Date.parse(latest.createdAt)<300000?'Gateway active':'Gateway stale'}return undefined}
-function metricChart(p,key){
- const m=waterMetrics.find(m=>m[0]===key),rows=metricReadings(p,key).slice(-100);
- if(!rows.length)return '<p class="empty">No measured history for this parameter.</p>';
- const low=Math.min(...rows.map(r=>r[key])),high=Math.max(...rows.map(r=>r[key])),span=high-low||1,t0=measurementTime(rows[0]),duration=measurementTime(rows.at(-1))-t0||1;
- const points=rows.map(r=>({x:45+(rows.length===1?250:(measurementTime(r)-t0)/duration*500),y:155-(r[key]-low)/span*120,r}));
- return `<figure class="monitor-chart"><figcaption>${esc(m[1])} · ${esc(m[2])} · ${rows.length} recorded samples (latest 100)</figcaption><svg viewBox="0 0 600 200" role="img" aria-label="${esc(m[1])} measurement history"><line x1="45" y1="155" x2="555" y2="155" stroke="currentColor" opacity=".2"/><polyline points="${points.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#148a8a" stroke-width="3"/>${points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="#148a8a"><title>${esc(readingTime(p.r.measuredAt)||p.r.date)}: ${p.r[key]} ${esc(m[2])}</title></circle>`).join('')}<text x="2" y="35" font-size="11" fill="currentColor">${num(high)}</text><text x="2" y="158" font-size="11" fill="currentColor">${num(low)}</text><text x="45" y="185" font-size="11" fill="currentColor">${esc(rows[0].date)}</text><text x="465" y="185" font-size="11" fill="currentColor">${esc(rows.at(-1).date)}</text></svg></figure>`;
+const monitorGroups=[
+ ["Essential conditions",[0,1,2,3]],["Water chemistry",[5,6,7,11,12]],
+ ["Water composition",[8,9,10,13]],["Physical conditions",[4,14,15]]
+];
+let waterView={};
+function waterContext(){
+ const scope=JSON.stringify([user.id,selectedFarm]);
+ if(waterView.scope!==scope)waterView={scope,mode:"Recorded",hours:0,second:"",open:new Set([0])};
+ return waterView;
+}
+function monitorSet(p,key){
+ const rows=metricReadings(p,key);
+ if(waterView.mode!=="Live IoT")return rows;
+ const ids=new Set(list("devices").filter(d=>d.pondId===p.id).map(d=>d.id));
+ return rows.filter(r=>r.deviceId&&ids.has(r.deviceId)&&!r.demo&&!r.simulated&&!/demo|simulat/i.test(r.source||""));
+}
+function waterStamp(r){return readingTime(r.measuredAt)||r.date||"Unknown time";}
+function waterAge(t){
+ const minutes=Math.floor((Date.now()-t)/60000);
+ if(!Number.isFinite(minutes)||minutes<0)return "Check timestamp";
+ return minutes<1?"Just now":minutes<60?minutes+" min ago":minutes<1440?Math.floor(minutes/60)+" h ago":Math.floor(minutes/1440)+" d ago";
+}
+function readingSource(r){
+ if(r.demo||r.simulated||/demo|simulat/i.test(r.source||""))return "Simulated reading";
+ return (r.deviceId&&list("devices").find(d=>d.id===r.deviceId)?.name)||r.source||(r.deviceId?"Device":"Recorded sample");
+}
+function limitText(s){
+ return [Number.isFinite(s.min)?"Min "+num(s.min):"",Number.isFinite(s.max)?"Max "+num(s.max):""].filter(Boolean).join(" · ")||"No limits configured";
+}
+function waterSeries(p,i){
+ const [key,label,unit]=waterMetrics[i],rows=monitorSet(p,key);
+ const state=metricState(p,key,Date.now(),rows);
+ const {value,min,max,problem,stale,r}=state;
+ const margin=Number.isFinite(min)&&Number.isFinite(max)?(max-min)*.1:Math.abs(min??max)*.1;
+ const near=r&&!problem&&!stale&&(value-min<=margin||max-value<=margin);
+ const tone=!r?"missing":stale?"old":problem?"risk":near?"near":Number.isFinite(min)||Number.isFinite(max)?"good":"missing";
+ return {i,key,label,unit,rows,...state,tone,near};
+}
+function waterIcon(i){
+ const shapes=[
+  "M9 5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0z M12 8v10",
+  "M12 2Q4 12 5 15a7 7 0 0 0 14 0Q20 12 12 2 M9 15q0 2 2 2",
+  "M8 3h8 M10 3v7L4 19q0 2 2 2h12q2 0 2-2l-6-9V3 M8 14h8",
+  "M2 7q3-3 6 0t6 0t7 0 M2 12q3-3 6 0t6 0t7 0 M2 17q3-3 6 0t6 0t7 0",
+  "M4 4h16v16H4z M4 8h7 M4 12h4 M4 16h7"
+ ];
+ return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[i<4?i:i===4||i===14?4:i===15?3:2]}"/></svg>`;
+}
+
+function waterTile(s){
+ const {i,label,unit,rows,value,r,problem,stale,near}=s;
+ const values=rows.slice(-18).map(x=>x[s.key]);
+ const lo=Math.min(...values),hi=Math.max(...values);
+ const delta=values.length>1?Number((value-values.at(-2)).toFixed(3)):null;
+ const points=values.length<2?[]:values.map((v,j)=>`${j*160/(values.length-1)},${hi===lo?17:31-28*(v-lo)/(hi-lo)}`);
+ return `<article class="monitor-card wm-card wm-${s.tone}">
+ <button type="button" data-water="${i}" aria-label="${esc(label)} history">${waterIcon(i)}${esc(label)} <span>↗</span></button>
+ <strong>${r?num(value):"—"} <span>${esc(unit)}</span></strong>
+ <div class="wm-trend">${points.length>1?`<svg viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points.join(" ")}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><small title="Change since previous sample">${delta===0?"Stable":(delta>0?"↑ ":"↓ ")+num(Math.abs(delta))}</small>`:"<small>Awaiting trend data</small>"}</div>
+ <span class="wm-state">${esc(s.status)}${stale&&problem?" · "+esc(problem):near?" · Near limit":""}</span>
+ <small>${limitText(s)}</small>
+ ${r?`<small class="wm-source">${esc(readingSource(r))} · ${waterAge(measurementTime(r))}</small><small>${esc(waterStamp(r))}</small>`:"<small>No sample from this source</small>"}</article>`;
+}
+function pondCompare(ponds){
+ return `<section class="panel"><h2>All ponds · ${waterView.mode}</h2><p class="subtitle">Select a pond to inspect its measurements. Times are shown in IST.</p>${table(["Pond",...waterMetrics.slice(0,4).map(m=>m[1]),"Attention"],ponds.map(p=>{
+ const metrics=[0,1,2,3].map(i=>waterSeries(p,i));
+ return [`<button type="button" class="text-button" data-water-pond="${esc(p.id)}">${esc(p.name)}</button>`,...metrics.map(s=>`<span class="wm-${s.tone}">${s.r?num(s.value)+" "+esc(s.unit):"—"}<small class="wm-state">${esc(s.status)}${s.stale&&s.problem?" · "+esc(s.problem):""}</small></span>`),`${metrics.filter(s=>!s.r||s.stale||s.problem).length} of 4`];
+ }))}</section>`;
+}
+function pondSection(p,series){
+ const active=list("batches").filter(b=>b.pondId===p.id&&!b.closed);
+ const stock=active.reduce((n,b)=>n+liveCount(b),0);
+ const depth=series[14],cloud=series[3],kind=p.unitType||"Pond";
+ const haze=cloud.r&&cloud.max>0?Math.min(1,cloud.value/cloud.max):null;
+ const contour=kind==="Tank"?"M15 16V88Q15 105 34 105H266Q285 105 285 88V16":kind==="Square cage"?"M25 16V105H275V16":"M5 16L60 102H240L295 16";
+ return `<details class="wm-section" data-group="4" ${waterView.open.has(4)?"open":""}><summary>Water profile · ${esc(kind)}</summary><div class="wm-profile">
+ <svg viewBox="0 0 300 115" role="img" aria-label="Illustrative ${esc(kind)} cross-section, not measured fish locations">
+ <path d="${contour}" fill="#066d80" stroke="#194c5a" stroke-width="3"/>
+ ${haze===null?"":`<path d="${contour}" fill="#b7a974" opacity="${haze*.6}"/>`}
+ <path d="M15 29Q60 21 110 29T200 29T285 29" stroke="#87e8ed" stroke-width="2" fill="none"/>
+ ${stock?[0,1,2].map(i=>`<path transform="translate(${72+i*55} ${52+i%2*21})" fill="#adf2df" d="M0 0 Q14 -13 28 0 Q14 13 0 0 L-8 6 V-6Z"/>`).join(""):""}
+ <text x="150" y="95" text-anchor="middle" font-size="11" fill="white">Illustration only</text></svg>
+ <div><b>${esc(p.name)} · ${num(stock)} fish</b><p>${esc([...new Set(active.map(b=>b.species))].join(", ")||"No active batch")}</p>
+ ${[depth,cloud].map(s=>`<p>${esc(s.label)} · ${s.r?num(s.value)+" "+esc(s.unit):"—"} · ${esc(s.status)}</p>`).join("")}
+ <small>${haze===null?"":"Tint reflects the last turbidity sample relative to its configured maximum. "}Depth-specific sensor positions and fish locations are unavailable.</small></div></div></details>`;
+}
+function waterWindow(p,key){
+ const rows=monitorSet(p,key).filter(r=>Number.isFinite(measurementTime(r)));
+ const hours=waterView.hours;
+ return hours?rows.filter(r=>measurementTime(r)>=Date.now()-hours*3600000&&measurementTime(r)<=Date.now()):rows.slice(-100);
+}
+function waterPlot(p,key,rows){
+ const [,label,unit]=waterMetrics.find(m=>m[0]===key);
+ if(!rows.length)return `<p class="empty">${esc(label)} · No samples in this period. Try Latest 100 or another source.</p>`;
+ const profile=pondProfile(p),min=profile[key+"Min"],max=profile[key+"Max"];
+ const limits=[min,max].filter(Number.isFinite);
+ const values=rows.map(r=>r[key]),lo=values.reduce((a,b)=>Math.min(a,b)),hi=values.reduce((a,b)=>Math.max(a,b));
+ const low=Math.min(lo,...limits),high=Math.max(hi,...limits);
+ const y=v=>high===low?82:148-(v-low)/(high-low)*128;
+ const start=measurementTime(rows[0]),end=measurementTime(rows.at(-1));
+ const x=r=>start===end?320:48+(measurementTime(r)-start)/(end-start)*532;
+ const selected=rows.at(-1);
+ const stride=Math.max(1,Math.ceil(rows.length/600));
+ const points=rows.filter((r,i)=>i%stride===0||i===rows.length-1||waterBreach(r[key],min,max));
+ return `<div class="wm-plot" data-series="${key}">
+ <b>${esc(label)} · ${esc(unit)}</b>
+ <small>${rows.length} samples · Min ${num(lo)} · Avg ${num(values.reduce((a,v)=>a+v,0)/values.length)} · Max ${num(hi)}</small>
+ <svg viewBox="0 0 600 180" aria-label="${esc(label)} history">
+ ${limits.length?`<rect x="48" y="${y(max??high)}" width="532" height="${Math.max(0,y(min??low)-y(max??high))}" fill="#148a8a" opacity=".08"/>`:""}
+ ${limits.map(v=>`<path d="M48 ${y(v)}H580" stroke="#be630c" stroke-dasharray="5 4"/>`).join("")}
+ <text x="0" y="24">${num(high)}</text><text x="0" y="150">${num(low)}</text>
+ <polyline points="${points.map(r=>x(r)+","+y(r[key])).join(" ")}" fill="none" stroke="#148a8a" stroke-width="2"/>
+ ${points.map(r=>waterBreach(r[key],min,max)?`<circle cx="${x(r)}" cy="${y(r[key])}" r="3" fill="#cb412d"/>`:"").join("")}
+ <circle data-cursor cx="${x(selected)}" cy="${y(selected[key])}" r="5" fill="currentColor"/>
+ <text x="48" y="173">${esc(rows[0].date)}</text><text text-anchor="end" x="580" y="173">${esc(selected.date)}</text></svg>
+ <input aria-label="Inspect ${esc(label)}" type="range" min="0" max="${rows.length-1}" value="${rows.length-1}">
+ <output></output><small>Current limits · ${limitText({min,max})} · ${values.filter(v=>waterBreach(v,min,max)).length} outside range</small>
+ </div>`;
+}
+function historyPanel(p){
+ const opts=key=>waterMetrics.map(([k,l])=>`<option value="${k}" ${key===k?"selected":""}>${esc(l)}</option>`).join("");
+ return `<section id="wm-history" class="panel"><div class="section-head"><h2>Measurement history</h2><button id="wm-expand">Full screen</button></div>
+ <div class="wm-controls"><select aria-label="Parameter" id="monitor-metric">${opts(monitorMetric)}</select>
+ <select id="wm-second" aria-label="Compare parameter"><option value="">Compare parameter</option>${opts(waterView.second)}</select>
+ <select id="wm-hours" aria-label="History period">${[0,1,6,24,168,720].map(h=>`<option value="${h}" ${waterView.hours===h?"selected":""}>${!h?"Latest 100":h>=168?h/24+" days":h+"h"}</option>`).join("")}</select>
+ <select id="wm-zoom" aria-label="Zoom into recent samples"><option value="1">All samples</option><option value="2">2× · latest half</option><option value="4">4× · latest quarter</option></select>
+ <button id="wm-grid">Table</button>${canExport("readings")?'<button id="wm-export">CSV</button>':""}</div>
+ <div id="wm-results"></div></section>`;
+}
+function bindHistory(p){
+ const host=document.querySelector("#wm-history");
+ if(!host)return;
+ const q=s=>host.querySelector(s);
+ function paint(){
+  const sets=[...new Set([monitorMetric,waterView.second].filter(Boolean))].map(key=>{
+   const [,label,unit]=waterMetrics.find(m=>m[0]===key);
+   const series=waterWindow(p,key),rows=series.slice(-Math.ceil(series.length/(waterView.zoom||1))),profile=pondProfile(p),min=profile[key+"Min"],max=profile[key+"Max"];
+   return {key,label,unit,rows,min,max};
+  });
+  const cols=["Pond","Time (IST)","Parameter","Value","Unit","Source","Current limits","Status"];
+  const records=()=>sets.flatMap(({key,label,unit,rows,min,max})=>rows.map(r=>[p.name,waterStamp(r),label,r[key],unit,readingSource(r),limitText({min,max}),waterBreach(r[key],min,max)||([min,max].some(Number.isFinite)?"Within limits":"No limits")]));
+  q("#wm-grid").textContent=waterView.grid?"Chart":"Table";
+  q("#wm-results").innerHTML=waterView.grid?table(cols,records().reverse().map(row=>row.map(v=>esc(String(v))))):sets.map(s=>waterPlot(p,s.key,s.rows)).join("");
+  if(q("#wm-export"))q("#wm-export").onclick=()=>{
+   const csv=[cols,...records()].map(row=>row.map(val=>'"'+String(val).replace(/^[\s]*[=+@-]/,v=>"'"+v).replaceAll('"','""')+'"').join(",")).join("\r\n");
+   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));a.download="water-history.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  host.querySelectorAll(".wm-plot").forEach(plot=>{
+   const {rows,key,unit,min,max}=sets.find(s=>s.key===plot.dataset.series);
+   const range=plot.querySelector("input"),svg=plot.querySelector("svg"),cursor=plot.querySelector("[data-cursor]");
+   const start=measurementTime(rows[0]),duration=measurementTime(rows.at(-1))-start;
+   const lo=rows.reduce((a,r)=>Math.min(a,r[key]),min??Infinity),hi=rows.reduce((a,r)=>Math.max(a,r[key]),max??-Infinity);
+   function inspect(i){
+    range.value=i;
+    const r=rows[i];
+    cursor.setAttribute("cx",duration?48+532*(measurementTime(r)-start)/duration:320);
+    cursor.setAttribute("cy",hi===lo?82:148-128*(r[key]-lo)/(hi-lo));
+    plot.querySelector("output").textContent=[waterStamp(r),num(r[key])+" "+unit,readingSource(r),waterBreach(r[key],min,max)].filter(Boolean).join(" · ");
+   }
+   range.oninput=()=>inspect(+range.value);
+   svg.onpointerdown=svg.onpointermove=e=>{
+    const b=svg.getBoundingClientRect(),t=start+duration*((e.clientX-b.left)*600/b.width-48)/532;
+    inspect(rows.reduce((best,r,i)=>Math.abs(measurementTime(r)-t)<Math.abs(measurementTime(rows[best])-t)?i:best,0));
+   };
+   inspect(rows.length-1);
+  });
+ }
+ q("#wm-zoom").value=String(waterView.zoom||1);
+ q("#wm-zoom").onchange=e=>{waterView.zoom=+e.target.value;paint();};
+ q("#wm-grid").onclick=()=>{waterView.grid=!waterView.grid;paint();};
+ q("#wm-hours").onchange=e=>{waterView.hours=+e.target.value;paint();};
+ q("#wm-second").onchange=e=>{waterView.second=e.target.value;paint();};
+ q("#monitor-metric").onchange=e=>{monitorMetric=e.target.value;paint();};
+ q("#wm-expand").onclick=e=>{
+  const full=host.classList.toggle("wm-full");
+  e.target.textContent=full?"Exit full screen":"Full screen";
+  if(full)host.scrollTop=0;
+ };
+ host.onkeydown=e=>{if(e.key==="Escape"&&host.classList.contains("wm-full"))q("#wm-expand").click();};
+ document.querySelectorAll("[data-water]").forEach(btn=>btn.onclick=()=>{
+  monitorMetric=waterMetrics[+btn.dataset.water][0];
+  waterView.grid=false;q("#monitor-metric").value=monitorMetric;paint();
+  host.scrollIntoView({block:"start"});q("#monitor-metric").focus({preventScroll:true});
+ });
+ paint();
+}
+function waterDesk(){
+ const view=waterContext(),ponds=list("ponds");
+ const p=ponds.find(x=>x.id===monitoringPond)||ponds[0];
+ if(!p)return '<section class="panel">Register a pond to start monitoring.</section>';
+ const devicesAllowed=canReadModule("devices");
+ const preview=data.demo&&devicesAllowed?waterPreviewPanel():"";
+ const modes=["Recorded",...(devicesAllowed?["Live IoT"]:[]),...(preview?["Simulation"]:[])];
+ if(!modes.includes(view.mode))view.mode="Recorded";
+ const simulation=view.mode==="Simulation",all=monitoringPond==="__all";
+ const controls=`<div class="wm-controls">
+ ${simulation?"":`<label>Pond <select id="monitor-pond"><option value="__all" ${all?"selected":""}>All ponds</option>${ponds.map(x=>`<option value="${esc(x.id)}" ${!all&&x.id===p.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`}
+ <label>Source <select id="wm-mode">${modes.map(m=>`<option ${view.mode===m?"selected":""}>${m}</option>`).join("")}</select></label>
+ ${simulation?'':`<button id="monitor-auto">Auto-refresh: ${monitorAuto?"60s":"off"}</button>
+ ${!all&&canWrite("readings")?'<button class="primary" data-water-form="readings">Record measurements</button>':""}
+ <a href="#monitoringProfiles">Configure limits →</a><a href="#waterActions">Cleaning & water care →</a>`}</div>`;
+ const top=`<section class="panel wm-monitor">${controls}`;
+ if(simulation)return top+'<p class="subtitle">Shared with Overview · Preview only. No readings are saved. Open Overview to see the radar.</p></section>'+preview;
+ if(all)return top+"</section>"+pondCompare(ponds);
+ const series=waterMetrics.map((_,i)=>waterSeries(p,i)),profile=pondProfile(p);
+ const issues=series.filter(s=>s.problem||((Number.isFinite(s.min)||Number.isFinite(s.max))&&(!s.r||s.stale)));
+ const gateways=devicesAllowed?(data.iot?.devices||[]).filter(d=>d.pondId===p.id):[];
+ const latest=series.filter(s=>s.r).sort((a,b)=>measurementTime(b.r)-measurementTime(a.r))[0]?.r;
+ const contact=gateways.map(d=>d.lastSeen).filter(Boolean).sort().at(-1);
+ const summary=`<div class="wm-summary"><div><strong>${esc(p.name)}</strong><small>${esc(p.species||"Species not set")} · ${num(profile.staleMinutes||360)} min freshness window</small></div>
+ <div><strong>${series.filter(s=>s.r&&!s.stale).length} / 16 fresh</strong><small>Last sample · ${latest?esc(waterStamp(latest)):"None"}</small></div>
+ ${devicesAllowed?`<div><strong>${gateways.filter(d=>d.connection==="Gateway active").length} / ${gateways.length} gateways active</strong><small>Last contact · ${esc(readingTime(contact)||"None")}</small></div>`:""}
+ <a href="#wm-attention" id="wm-jump">${issues.length} need attention ↓</a></div>`;
+ return top+summary+pondSection(p,series)+monitorGroups.map(([name,ids],index)=>`<details class="wm-section" data-group="${index}" ${view.open.has(index)?"open":""}>
+ <summary>${name} <small>${ids.length} parameters · ${ids.filter(i=>series[i].stale).length} stale · ${ids.filter(i=>series[i].problem).length} outside limits</small></summary>
+ <div class="monitor-cards wm-tiles">${ids.map(i=>waterTile(series[i])).join("")}</div></details>`).join("")+
+ `<small>Near limit means within 10% of the configured range, or 10% of a single limit. Trends compare the last two available samples.</small></section>
+ ${historyPanel(p)}
+ <section class="panel" id="wm-attention"><h2>Water attention log</h2>
+ ${issues.length?table(["Parameter","Latest status","Last value","Breach since","Follow-up"],issues.map(s=>{
+ const task=canReadModule("tasks")?list("tasks").find(t=>t.pondId===p.id&&t.name===waterTaskName(s)):null;
+ return [esc(s.label),esc([s.status,s.stale&&s.problem].filter(Boolean).join(" · ")),s.r?num(s.value)+" "+esc(s.unit):"—",
+ esc(readingTime(s.since)||s.since||"—"),
+ `${task?`<a href="#tasks">${esc(task.owner)} · ${esc(task.status)}</a>`:canWrite("tasks")?`<button class="text-button" data-water-form="tasks" data-index="${s.i}">Assign task</button>`:""}
+ ${reviewButton(p,s)}`];
+ })):"<p>No configured alerts for this source.</p>"}
+ ${reviewHistory(p)}<p class="chart-caption">Follow-up notes apply to a specific sample. Verifying work does not change sensor values. A stale result describes an older sample. Breach start is the earliest consecutive recorded breach. Turbidity alone cannot establish microbial or chemical safety.</p></section>
+ <div class="two-col"><section class="panel"><h2>Gateway contact & calibration</h2>${devicesAllowed?calibrationContent(p)+'<a href="#iot">Connection diagnostics →</a>':"Device access required"}</section>
+ <section class="panel"><h2>Water care & follow-up</h2>${table(["Water care","Action","Follow-up","Finding"],list("waterActions").filter(a=>a.pondId===p.id).slice(-5).reverse().map(a=>[esc(a.activity),esc(a.actionTaken),esc(a.followUpDate),esc(a.finding)]))}<a href="#waterActions">Review water care →</a></section></div>`;
+}
+function waterRef(s){
+ return `[${s.key}:${s.r?.id||s.r?.measuredAt||s.r?.date||"missing"}]`;
+}
+function waterReviews(p){
+ return list("waterActions").filter(r=>r.pondId===p.id&&/^(Acknowledged|Action taken|Resolved|Verified) · \[/.test(r.finding));
+}
+function reviewButton(p,s){
+ const log=waterReviews(p).filter(r=>r.finding.includes(waterRef(s)));
+ const last=log.at(-1),state=last?.finding.split(" · ")[0];
+ const next=state==="Acknowledged"?"Action taken":state==="Action taken"?"Resolved":state==="Resolved"?"Verified":state==="Verified"?null:"Acknowledged";
+ const label={"Acknowledged":"Acknowledge","Action taken":"Record action","Resolved":"Record resolution","Verified":"Verify"};
+ return `${last?`<small>${esc(state)} · ${esc(last.createdBy||last.date)}</small>`:""}
+ ${next&&canWrite("waterActions")?`<button class="text-button" data-water-form="waterActions" data-index="${s.i}" data-stage="${next}">${label[next]}</button>`:""}`;
+}
+function reviewHistory(p){
+ const log=waterReviews(p);
+ if(!log.length)return "";
+ const latest=new Map(log.map(r=>[r.finding.split("]")[0],r]));
+ return `<details class="wm-section"><summary>Follow-up history · ${log.length}</summary>
+ ${table(["Recorded","Finding","Notes","Recorded by","Next step"],log.slice().reverse().map(r=>{
+  const tag=r.finding.split("]")[0],stage=r.finding.split(" · ")[0];
+  const next={"Acknowledged":"Action taken","Action taken":"Resolved","Resolved":"Verified"}[stage];
+  return [esc(readingTime(r.createdAt)||r.date),esc(r.finding.replace(/\[.*?\] · /,"")),esc(r.actionTaken),esc(r.createdBy||"—"),
+   latest.get(tag)===r&&next&&canWrite("waterActions")?`<button class="text-button" data-water-form="waterActions" data-stage="${next}" data-follow="${esc(r.id)}">${next==="Verified"?"Verify":next==="Resolved"?"Record resolution":"Record action"}</button>`:"—"];
+ }))}</details>`;
+}
+
+function waterTaskName(s){
+ return `Water check · ${s.label} · ${s.status} · ${s.r?waterStamp(s.r):"No sample"}`;
+}
+function bindWaterDesk(){
+ const mode=document.querySelector("#wm-mode");
+ if(!mode)return;
+ mode.onchange=()=>{waterView.mode=mode.value;render();};
+ document.querySelectorAll("[data-water-pond]").forEach(b=>b.onclick=()=>{monitoringPond=b.dataset.waterPond;render();});
+ document.querySelectorAll("[data-group].wm-section").forEach(d=>d.ontoggle=()=>{
+  if(d.isConnected)waterView.open[d.open?"add":"delete"](+d.dataset.group);
+ });
+ const p=list("ponds").find(x=>x.id===monitoringPond)||list("ponds")[0];
+ const jump=document.querySelector("#wm-jump");
+ if(!jump)return;
+ jump.onclick=e=>{e.preventDefault();document.querySelector("#wm-attention").scrollIntoView();};
+ document.querySelectorAll("[data-water-form]").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.waterForm;
+  if(!canWrite(k))return;
+  openForm(k);
+  const form=document.querySelector("#record-form").elements;
+  form.namedItem("pondId").value=p.id;
+  if(k==="readings")return;
+  const prior=b.dataset.follow&&waterReviews(p).find(r=>r.id===b.dataset.follow);
+  const s=prior?null:waterSeries(p,+b.dataset.index);
+  if(k==="tasks"){
+   form.namedItem("name").value=waterTaskName(s);
+   form.namedItem("dueDate").value=today();
+  }else{
+   const stage=b.dataset.stage;
+   const subject=prior?prior.finding.slice(prior.finding.indexOf("["))
+     :waterRef(s)+" · "+waterTaskName(s)+(s.r?` · ${num(s.value)} ${s.unit}`:"");
+   const finding=form.namedItem("finding");
+   finding.value=stage+" · "+subject;
+   finding.readOnly=true;
+   form.namedItem("activity").value="Other";
+   form.namedItem("exchangePercent").value="0";
+   form.namedItem("followUpDate").value=today();
+   form.namedItem("actionTaken").placeholder=stage==="Verified"?"Verification evidence or test reference":"Record the work actually completed";
+   document.querySelector("#dialog-title").textContent=stage+" · Water follow-up";
+   const pond=form.namedItem("pondId");
+   for(const opt of pond.options)opt.disabled=!opt.selected;
+  }
+ });
+ bindHistory(p);
 }
 function monitoringContent(k){
  if(k==='iot')return iotContent();
  if(k==='weather')return weatherContent();
  if(k==='fishMonitoring')return fishContent();
- const ponds=list('ponds'),p=ponds.find(p=>p.id===monitoringPond)||ponds[0];
- if(!p)return '<section class="panel"><h2>Water & IoT monitor</h2><p>Add a pond to start monitoring its water.</p><a href="#ponds">Ponds & tanks →</a></section>';
- const alerts=waterAlerts().filter(a=>a.pond.id===p.id),profile=pondProfile(p);
- return `<section class="panel"><div class="toolbar"><label>Pond <select id="monitor-pond">${ponds.map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label><button id="monitor-auto">${monitorAuto?'Auto-refresh: 60s':'Auto-refresh: off'}</button><a href="#readings">Record measurements →</a><a href="#monitoringProfiles">Configure limits →</a><a href="#waterActions">Cleaning & water care →</a></div><p class="subtitle">${esc(p.species)} · fresh for ${num(profile.staleMinutes||360)} minutes · each parameter shows its latest measurement.</p><div class="monitor-cards">${waterMetrics.map(([key,label,unit])=>{const s=metricState(p,key);return `<article class="monitor-card"><small>${esc(label)}</small><strong>${s.r?num(s.value):'—'} <span>${esc(unit)}</span></strong>${badge(s.status,s.problem||s.stale||!s.r?'warn':'')}${s.r?.demo ? '<small>Simulated reading</small>' : ''}<small>${s.r?esc(readingTime(s.r.measuredAt)||s.r.date):'Connect a sensor or record a test'}</small></article>`}).join('')}</div></section><section class="panel"><div class="section-head"><h2>Measurement history</h2><select id="monitor-metric">${waterMetrics.map(([key,l])=>`<option value="${key}" ${key===monitorMetric?'selected':''}>${esc(l)}</option>`).join('')}</select></div>${metricChart(p,monitorMetric)}</section><div class="two-col"><section class="panel"><h2>Water attention log</h2>${alerts.length?table(['Parameter','Latest status','Last value','Recorded breach since'],alerts.map(a=>[esc(a.label),esc(a.status+(a.stale&&a.problem?' · last reading '+a.problem:'')),a.r?`${num(a.value)} ${esc(a.unit)}`:'Not measured',esc(readingTime(a.since)||'—')])):'<p>No configured-limit breaches in the latest recorded data. Unmeasured parameters remain unknown.</p>'}<p class="chart-caption">Turbidity measures cloudiness. Clarity, colour and cleaning logs cannot confirm microbial or chemical safety. Review limits for species, life stage and test units. Breach start means the earliest consecutive recorded breach, not the exact physical onset.</p></section><section class="panel"><h2>Sensor calibration & follow-up</h2>${calibrationContent(p)}${table(['Water care','Follow-up','Finding'],list('waterActions').filter(a=>a.pondId===p.id).slice(-5).reverse().map(a=>[esc(a.activity),esc(a.followUpDate),esc(a.finding)]))}</section></div>`;
+ return waterDesk();
 }
 function calibrationContent(p){
  const devices=list('devices').filter(d=>d.pondId===p.id);if(!devices.length)return '<p>No devices registered for this pond.</p>';
- return table(['Device','Gateway','Latest calibration / next due'],devices.map(d=>{const latest=new Map();for(const c of list('calibrations').filter(c=>c.deviceId===d.id))latest.set(c.metric,c);return [esc(d.name),esc(monitoringValue('devices',d,'status')),latest.size?[...latest.values()].map(c=>`${esc(c.metric)}: ${esc(c.nextDue)}${c.nextDue<today()?' · OVERDUE':''}`).join('<br>'):'No calibration record']}));
+ return table(['Device','Gateway','Last contact','Latest calibration / next due'],devices.map(d=>{const latest=new Map();for(const c of list('calibrations').filter(c=>c.deviceId===d.id))latest.set(c.metric,c);return [esc(d.name),monitoringValue('devices',d,'status'),esc(readingTime(data.iot?.devices?.find(x=>x.id===d.id)?.lastSeen)||'—'),latest.size?[...latest.values()].map(c=>`${esc(c.metric)}: ${esc(c.nextDue)}${c.nextDue<today()?' · OVERDUE':''}`).join('<br>'):'No calibration record']}));
 }
 function fishContent(){
  return `<section class="panel"><div class="section-head"><h2>Fish population & growth</h2><a href="#fishObservations">Record observation →</a></div>${table(['Batch / pond','Stock-ledger live count','Latest average weight','Estimated biomass kg','Latest appetite / behaviour','Latest observed location/count'],list('batches').filter(b=>!b.closed).map(b=>{const sample=list('samples').filter(s=>s.batchId===b.id).sort((a,b)=>String(a.date).localeCompare(b.date)||String(a.createdAt||'').localeCompare(b.createdAt||'')).at(-1),weight=sample?.averageWeight??b.initialWeight,obs=list('fishObservations').filter(o=>o.batchId===b.id).sort((a,b)=>measurementTime(a)-measurementTime(b)).at(-1);return [esc(b.name+' / '+referenceName('ponds',b.pondId)),num(liveCount(b)),`${num(weight)} g${sample?' · '+esc(sample.date):' · initial weight'}`,num(liveCount(b)*Number(weight)/1000),obs?esc(obs.appetite+' / '+obs.behaviour):'Not assessed',obs?esc(`${obs.method}: ${obs.estimatedCount??'unknown'} in ${obs.zone}; depth ${obs.depth??'unknown'} m; confidence ${obs.confidence??'unknown'}% · ${readingTime(obs.measuredAt)||obs.date}`):'No detection recorded']}))}<p class="chart-caption">Biomass uses the latest sample or initial weight and ledger live count. Camera/sonar counts cover a sample or field of view and are never added together as a pond census.</p></section><section class="panel"><h2>Latest detections and locations</h2>${table(['Observed','Pond / batch','Method','Observed count','Confidence %','Zone / depth','Evidence'],list('fishObservations').slice().sort((a,b)=>measurementTime(b)-measurementTime(a)).slice(0,30).map(o=>[esc(readingTime(o.measuredAt)||o.date),esc(referenceName('ponds',o.pondId)+(o.batchId?' / '+referenceName('batches',o.batchId):' / unassigned batch')),esc(o.method),Number.isFinite(o.estimatedCount)?num(o.estimatedCount):'Not assessed',Number.isFinite(o.confidence)?num(o.confidence):'Unknown',esc(o.zone+' / '+(o.depth??'unknown')+' m'),esc(o.evidenceReference)]))}</section><section class="panel"><h2>Health observation history requiring review</h2>${table(['Observed','Pond','Appetite','Behaviour','Signs','Evidence'],list('fishObservations').filter(o=>['Reduced','Not feeding'].includes(o.appetite)||!['Normal','Not assessed'].includes(o.behaviour)).slice(-30).reverse().map(o=>[esc(readingTime(o.measuredAt)||o.date),esc(referenceName('ponds',o.pondId)),esc(o.appetite),esc(o.behaviour),esc(o.signs),esc(o.evidenceReference)]))}<p class="chart-caption">Observations support inspection and veterinary review; no disease diagnosis is inferred. Live detection requires an external camera/sonar processor publishing authenticated observations.</p><a href="#samples">Growth samples →</a> · <a href="#mortality">Mortality →</a> · <a href="#treatments">Health & treatments →</a></section>`;
@@ -139,14 +431,14 @@ function weatherNumber(value,unit=''){return Number.isFinite(value)?esc(num(valu
 function bindMonitoring(){
  document.querySelector('#monitor-auto')?.addEventListener('click',()=>{monitorAuto=!monitorAuto;render()});
  document.querySelector('#monitor-pond')?.addEventListener('change',e=>{monitoringPond=e.target.value;render()});
- document.querySelector('#monitor-metric')?.addEventListener('change',e=>{monitorMetric=e.target.value;render()});
+ bindWaterDesk();
  document.querySelector('#fetch-weather')?.addEventListener('click',async()=>{if(weatherBusy)return;const farm=selectedFarm;weatherBusy=true;render();try{const result=await api('/api/weather','GET',undefined,farm);if(selectedFarm===farm){weatherSnapshot=result;weatherFarm=farm}}catch(error){toast(error.message)}finally{weatherBusy=false;if(user&&current()==='weather')render()}});
 }
 
 async function refreshMonitoring(){
- if(document.fullscreenElement?.id==='fish-radar'||document.querySelector('#field-sheet')?.open||document.querySelector('#workspace-sidebar')?.classList.contains('nav-open')||!monitorAuto||monitorRefreshBusy||!user||requestPending||!['iot','monitoring','fishMonitoring','overview'].includes(current())||document.querySelector('#record-dialog').open)return;
+ if(document.querySelector('.wm-full,.wm-plot input:active')||document.fullscreenElement?.id==='fish-radar'||document.querySelector('#field-sheet')?.open||document.querySelector('#workspace-sidebar')?.classList.contains('nav-open')||!monitorAuto||monitorRefreshBusy||!user||requestPending||!['iot','monitoring','fishMonitoring','overview'].includes(current())||document.querySelector('#record-dialog').open)return;
  const farm=selectedFarm,actor=user.id;monitorRefreshBusy=true;
- try{const result=await api('/api/state','GET',undefined,farm);const outlook=hasPermission('production.read')?await api('/api/harvest-outlook','GET',undefined,farm):[];if(user?.id===actor&&selectedFarm===farm&&!requestPending&&!document.querySelector('#record-dialog').open){data=result;harvestRows=outlook;render()}}
+ try{const result=await api('/api/state','GET',undefined,farm);const outlook=hasPermission('production.read')?await api('/api/harvest-outlook','GET',undefined,farm):[];if(user?.id===actor&&selectedFarm===farm&&!requestPending&&!document.querySelector('.wm-full,#field-sheet[open]')&&!document.querySelector('#record-dialog').open){data=result;harvestRows=outlook;render()}}
  catch(error){if(error.status===401&&user?.id===actor&&selectedFarm===farm)authScreen(false,'Your session expired.');else if(user?.id===actor&&selectedFarm===farm)toast('Monitoring refresh failed; retained readings may be stale.')}
  finally{monitorRefreshBusy=false}
 }
@@ -564,7 +856,8 @@ function stopWaterPreview() {
 }
 function waterPreviewPanel() {
   if (!data.demo || !["production.create","devices.read","devices.create"].every(hasPermission)) return "";
-  const devices = list("devices").filter(d => ["HTTP gateway","MQTT adapter"].includes(d.protocol));
+  const registered=new Set(list('ponds').map(p=>p.id));
+  const devices = list("devices").filter(d => registered.has(d.pondId)&&["HTTP gateway","MQTT adapter"].includes(d.protocol));
   if (!devices.length) return "";
   return `<section class="card water-preview" id="water-preview" aria-label="IoT simulation">
     <div class="preview-controls">
@@ -630,7 +923,7 @@ function drawWaterPreview(run) {
     stopWaterPreview();
     return;
   }
-  if (!root || current()!=="overview") return;
+  if (!root || !previewVisible()) return;
   const profile = pondProfile(run.pond);
   const row = run.frames[run.index];
   const timestamp = new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata"});
@@ -687,8 +980,11 @@ function drawWaterPreview(run) {
   const html = run.events.map(e=>`<li class="${e.problem?"breach":""}"><time>${e.time}</time>${esc(e.message)}</li>`).join("");
   if (log.innerHTML !== html) log.innerHTML = html;
 }
+function previewVisible(){
+  return current()==="overview" || (current()==="monitoring" && !!document.querySelector("#water-preview"));
+}
 function stepWaterPreview(run,force=false) {
-  if (run!==waterPreview || (!force && (run.paused || document.hidden || current()!=="overview"))) return;
+  if (run!==waterPreview || (!force && (run.paused || document.hidden || !previewVisible()))) return;
   const elapsed=Math.max(0,(run.pausedAt??Date.now())-run.startedAt);
   const tick=Math.floor(elapsed/2000);
   if(!force && tick===run.tick)return;
@@ -706,13 +1002,13 @@ document.addEventListener("visibilitychange",()=>{
 });
 function bindWaterPreview() {
   const root = document.querySelector("#water-preview");
-  if(current()!=="overview"){
+  if(!previewVisible()){
     detachPreviewRadar();
     if(waterPreview && (waterPreview.actor.id!==user?.id || waterPreview.farm!==selectedFarm ||
        !data?.demo || !["production.create","devices.read","devices.create"].every(hasPermission)))stopWaterPreview();
     return;
   }
-  if (!root || current()!=="overview" || !data?.demo || !root.querySelector("#preview-device")?.options?.length) {
+  if (!root || !data?.demo || !root.querySelector("#preview-device")?.options?.length) {
     stopWaterPreview();
     return;
   }

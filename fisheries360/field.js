@@ -113,6 +113,7 @@ if(typeof document.addEventListener==="function"){
   document.addEventListener("click",e=>{
     const a=e.target.closest("[data-pond][href='#monitoring']");
     if(!a||e.ctrlKey||e.metaKey)return;
+    waterContext().mode="Recorded";
     monitoringPond=a.dataset.pond;
     monitorMetric=a.dataset.metric||"temperature";
     document.querySelector("#field-sheet").close();

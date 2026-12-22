@@ -383,3 +383,59 @@
  #fish-radar .radar-actions{gap:10px}
  #preview-metrics article button{min-height:44px}
 }
+
+/* Water & IoT monitor */
+.wm-controls,.wm-summary{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.wm-controls label{display:flex;align-items:center;gap:8px;margin:0;min-width:0}
+.wm-controls :is(button,select){max-width:100%;min-width:0;min-height:42px}
+.wm-controls a{margin-inline-start:auto}
+.wm-summary{justify-content:space-between;padding:16px;background:var(--surface-subtle);border-radius:8px}
+.wm-summary small,.wm-plot small{display:block;color:var(--muted);margin-top:4px}
+.wm-section{border-top:1px solid var(--line)}
+.wm-section summary{padding:16px 0;cursor:pointer;font-weight:600}
+.wm-section summary small{font-weight:400;color:var(--muted);margin-left:10px}
+.wm-section .wm-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.wm-tiles .wm-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;background:var(--surface);border:1px solid var(--line);padding:15px}
+.wm-card:hover,.wm-card:focus-within{border-color:var(--accent)}
+.wm-card button{display:flex;align-items:center;gap:7px;text-align:left;white-space:normal;padding:0;min-height:28px;position:static;color:var(--text);background:none;border:none;width:100%;font-weight:600;line-height:1.35}
+.wm-card button:after{content:"";position:absolute;inset:0}
+.wm-card button span{margin-left:auto;color:var(--muted)}
+.wm-card button svg{flex:none;color:#138786}
+.wm-trend{color:#138786}
+.wm-trend{display:flex;align-items:center;gap:10px;width:100%;min-height:36px}
+.wm-trend svg{flex:1;min-width:0;height:34px}
+.wm-card .wm-source{border-top:1px solid var(--line);padding-top:9px;width:100%;margin-top:auto}
+.wm-state{display:block;font-size:12px;white-space:normal;padding:3px 7px;border-radius:5px;font-weight:600;background:var(--surface-subtle)}
+.wm-old .wm-state,.wm-near .wm-state{background:var(--warn-bg);color:var(--warn)}
+.wm-good .wm-state{background:var(--good-bg);color:var(--good)}
+.wm-risk .wm-state{background:#ffebe8;color:#a32d20}
+.wm-risk .wm-trend{color:#c74635}
+.wm-profile{display:flex;gap:24px;align-items:center;flex-wrap:wrap;padding-bottom:18px}
+.wm-profile svg{width:min(360px,100%);background:#e4f6fb;border-radius:12px}
+#wm-history,#wm-attention{scroll-margin-top:94px;min-width:0}
+#wm-history.wm-full{position:fixed;inset:0;margin:0;z-index:1050;overflow:auto;background:var(--surface);padding:clamp(14px,3vw,40px)}
+.wm-plot{background:var(--surface-subtle);border-radius:10px;padding:16px;margin-top:10px}
+.wm-plot svg{display:block;width:100%;max-width:1060px;margin:auto;cursor:crosshair;touch-action:pan-y}
+.wm-plot text{fill:var(--muted);font-size:11px}
+.wm-plot input[type=range]{display:block;width:100%;max-width:1060px;margin:auto;accent-color:#138786;min-height:32px;padding:0}
+.wm-plot output{display:block;font-weight:600;overflow-wrap:anywhere}
+#wm-results,.wm-summary,.wm-card,.wm-profile{overflow-wrap:anywhere}
+@media(max-width:1200px){.wm-section .wm-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){
+ .wm-controls{gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wm-monitor .wm-controls label:first-child{position:sticky;top:68px;z-index:2;background:var(--surface)}
+ .wm-controls label,.wm-controls select{grid-column:1/-1;width:100%}
+ .wm-controls button,.wm-controls a{white-space:normal;font-size:13px;margin:0;min-height:44px}
+ .wm-controls a{display:flex;align-items:center}
+ .wm-section summary small{display:block;margin:5px 0 0}
+ .wm-section .wm-tiles{gap:8px}
+ .wm-tiles .wm-card{padding:10px;gap:6px}
+ .wm-card button{font-size:13px;overflow-wrap:anywhere}
+ .wm-card button span{display:none}
+ .wm-trend{flex-direction:column;align-items:flex-start;gap:3px}
+ .wm-trend svg{width:100%;flex:auto}
+ .wm-plot{padding:10px}
+ #wm-history.wm-full{padding-bottom:100px}
+ .wm-monitor .wm-card strong{font-size:21px}
+}
+@media(max-width:360px){.wm-section .wm-tiles{grid-template-columns:minmax(0,1fr)}}
