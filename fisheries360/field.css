@@ -495,3 +495,6 @@
 .business .bi-card{padding:12px}
 #partner-form :is(input,textarea){font-size:16px}
 }
+
+/* Radar stays dark in both workspace themes. */
+#fish-radar .radar-head h2, #fish-radar .radar-side h3 { color: #f4ffff !important; }

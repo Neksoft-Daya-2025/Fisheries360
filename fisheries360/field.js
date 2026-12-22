@@ -11,7 +11,7 @@ function fieldDock(k){
     `<a href="#${key}" ${k===key?'aria-current="page"':""}>${uiIcon(icon)}${label}</a>`:"";
   const alerts=canReadModule("monitoring")?waterAlerts():null;
   return `<nav class="field-dock" aria-label="Field navigation">
-    ${link("overview","grid","Home")}${link("ponds","fish","Farms")}
+    ${link("overview","grid","Overview")}${link("ponds","fish","Farms")}
     ${fieldChoices().length?`<button id="field-add">${uiIcon("plus")}Add</button>`:""}
     ${alerts?`<button id="field-alerts">${uiIcon("bell")}Alerts${alerts.length?`<b>${alerts.length}</b>`:""}</button>`:""}
     <button id="field-menu">${uiIcon("menu")}More</button></nav>`;
