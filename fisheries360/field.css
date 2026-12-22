@@ -440,3 +440,12 @@
 .rounds .bi-tools select,.rounds input,#round-decision :is(input,select,textarea){font-size:16px}
 .rounds .bi-card{padding:12px}
 }
+
+.supply .unit-links{margin:16px 0;display:flex;flex-wrap:wrap;gap:12px}
+.supply .bi-tools input{font:inherit;border:1px solid #bdd0dc;border-radius:9px;padding:10px;width:100%;min-height:44px}
+.supply .bi-grid{align-items:start}
+.supply .bi-card p{margin:10px 0}
+.supply .bi-card summary{font-weight:600}
+#supply-form button{background:#10546a;color:white;justify-content:center}
+#supply-form small{overflow-wrap:anywhere}
+@media(max-width:600px){.supply .bi-tools label{max-width:100%}.supply .bi-tools :is(input,select),#supply-form :is(input,textarea){font-size:16px}}

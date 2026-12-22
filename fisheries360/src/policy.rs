@@ -23,13 +23,14 @@ pub fn resource(kind: &str) -> Option<&'static str> {
         | "weatherReadings" | "ponds" | "batches" | "samples" | "mortality" | "feed"
         | "readings" | "treatments" | "harvests" => "production",
         "farmProfiles" => "setup",
-        "inventory" | "stockAdjustments" => "inventory",
+        "inventory" | "stockCounts" | "stockAdjustments" => "inventory",
         "purchaseRequisitions" | "goodsReceipts" | "suppliers" | "purchases" | "payments" | "purchaseOrders" | "supplierDebitNotes"
         | "supplierRefunds" => "procurement",
         "customers"
         | "sales"
         | "receipts"
         | "salesOrders"
+        | "catchControls"
         | "salesReservations"
         | "dispatches"
         | "deliveries"
@@ -218,6 +219,14 @@ pub fn require(c: &Connection, u: &User, farm: i64, permission: &str) -> ApiResu
 }
 pub fn record(c: &Connection, u: &User, farm: i64, kind: &str, action: &str) -> ApiResult<()> {
     let res = resource(kind).ok_or_else(|| invalid("Unknown register."))?;
+    if kind == "catchControls" && action == "create" {
+        require(c,u,farm,"sales.read")?;
+        require(c,u,farm,"production.read")?;
+        if can(c,u,farm,"sales.approve")? { return Ok(()); }
+    }
+    if kind == "stockCounts" && action == "create" {
+        require(c,u,farm,"inventory.read")?;
+    }
     if matches!(kind, "fieldRounds" | "roundReviews") && action == "create" {
         require(c, u, farm, "work.read")?;
         if kind == "roundReviews" {

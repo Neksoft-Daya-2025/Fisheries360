@@ -70,6 +70,8 @@ pub const COLLECTIONS: &[&str] = &[
     "inventory",
     "stockAdjustments",
     "feed",
+    "stockCounts",
+    "catchControls",
     "fieldRounds",
     "roundReviews",
     "tasks",
@@ -293,6 +295,13 @@ pub fn apply(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> {
     *d = next;
     Ok(record)
 }
+fn ensure_saleable(d:&Value, harvest:&Value) -> Result<()> {
+    if rows(d,"catchControls").iter().rev().find(|r|r["harvestId"]==*harvest)
+        .is_some_and(|r|r["status"]!="Released") {
+        return Err("Catch on hold. An independent release is required.".into());
+    }
+    Ok(())
+}
 fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> {
     ensure_masters(d);
     if !v.is_object() {
@@ -428,12 +437,50 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             }
             json!({"batchId":b["id"],"date":on,"count":count,"weight":n(v,"weight",0.01,1e9)?})
         }
+        "catchControls" => {
+            let catch = reference(d,"harvests",v,"harvestId")?;
+            let previous = rows(d,k).iter().rev().find(|r|r["harvestId"]==catch["id"]);
+            if previous.map(|r|&r["id"]).unwrap_or(&Value::Null)!=&v["previousId"] {
+                return Err("Catch status changed. Refresh before continuing.".into());
+            }
+            let status = choice(v,"status",&["Held","Released"])?;
+            let actor_id = v["actorId"].as_i64().ok_or("Recorder required.")?;
+            let held = previous.is_some_and(|r|r["status"]=="Held");
+            if held != (status=="Released") {
+                return Err("Only a held catch can be released or a clear catch held.".into());
+            }
+            if held && previous.is_some_and(|r|r["actorId"]==actor_id) {
+                return Err("Another reviewer must release this catch.".into());
+            }
+            json!({"date":today,"status":status,"actorId":actor_id,"previousId":v["previousId"],
+                "harvestId":catch["id"],"note":s(v,"note")?})
+        }
+        "stockCounts" => {
+            let item = reference(d,"inventory",v,"itemId")?;
+            let book = n(v,"book",0.,1e15)?;
+            if (book-item["quantity"].as_f64().unwrap_or_default()).abs()>1e-8 {
+                return Err("Stock changed. Refresh and recount.".into());
+            }
+            let counted = n(v,"counted",0.,1e12)?;
+            json!({"date":today,"itemId":item["id"],"book":book,"counted":counted,
+                "variance":counted-book,"note":s(v,"note")?})
+        }
         "stockAdjustments" => {
             let item = reference(d, "inventory", v, "itemId")?;
             let on = date(v, "date")?;
             let direction = choice(v, "direction", &["Increase", "Decrease"])?;
             let qty = n(v, "quantity", 0.01, 1e9)?;
             let reason = s(v, "reason")?;
+            if !v["countId"].is_null() {
+                let count = reference(d,"stockCounts",v,"countId")?;
+                let signed = if direction=="Increase" {qty} else {-qty};
+                if rows(d,"stockCounts").iter().rev().find(|c|c["itemId"]==item["id"])!=Some(&count)
+                    || (n(&count,"book",0.,1e15)?-n(&item,"quantity",0.,1e15)?).abs()>1e-8
+                    || (signed-n(&count,"variance",-1e15,1e15)?).abs()>1e-8
+                    || rows(d,k).iter().any(|r|r["countId"]==count["id"] && r["reversed"]!=true) {
+                    return Err("Count already adjusted, stale or mismatched. Refresh and recount.".into());
+                }
+            }
             let cost = if direction == "Decrease" {
                 let cost = issue(d, &item, qty)?;
                 post(
@@ -470,7 +517,7 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
                 );
                 total as i64
             };
-            json!({"itemId":item["id"],"date":on,"direction":direction,"quantity":qty,"costPaise":cost,"reason":reason})
+            json!({"itemId":item["id"],"date":on,"direction":direction,"quantity":qty,"costPaise":cost,"reason":reason,"countId":v["countId"]})
         }
         "purchases" => {
             let supplier = reference(d, "suppliers", v, "supplierId")?;
@@ -513,6 +560,7 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         }
         "sales" => {
             let h = reference(d, "harvests", v, "harvestId")?;
+            ensure_saleable(d,&h["id"])?;
             let customer = reference(d, "customers", v, "customerId")?;
             let on = date(v, "date")?;
             after(&on, &h)?;

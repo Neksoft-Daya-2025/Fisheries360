@@ -448,6 +448,57 @@ def flows(pages, exe, directory, environment):
 
     # Scan a printed cage label across accounts without granting any extra rights.
     import cv2, numpy as np
+    p=visit("viewer","stockDesk")
+    assert not p.locator("[data-count],[data-order],#supply-export").count()
+    assert not p.locator('a[href="#catchDesk"]').count()
+    p=visit("manager","stockDesk")
+    p.fill("#supply-search","QA Feed")
+    p.click("[data-order]")
+    assert p.input_value("#f-itemId")
+    p.click("#close-dialog")
+    p.click("[data-count]")
+    p.fill("#supply-form input","7")
+    p.fill("#supply-form textarea","Bag damaged")
+    p.click("#supply-form button")
+    p.wait_for_selector("[data-adjust]")
+    p.select_option("#supply-filter","Count variance")
+    p.click("[data-adjust]")
+    assert p.input_value("#f-direction")=="Decrease" and float(p.input_value("#f-quantity"))==1
+    with p.expect_response(lambda r:r.url.endswith("/api/documents") and r.request.method=="POST") as resp:
+        save(p)
+    doc=resp.value.json()
+    assert doc["payload"]["countId"]
+    for role,action in [("manager","submit"),("approver","approve"),("manager","post")]:
+        doc=api(role,"documents/"+doc["id"]+"/"+action,dict(expectedVersion=doc["version"]))
+    assert next(i for i in api("manager","state")["inventory"] if i["name"]=="QA Feed")["quantity"]==7
+    p=visit("manager","catchDesk")
+    p.fill("#supply-search","POD-1")
+    p.locator("#supply-results summary").first.click()
+    assert "QA customer" in p.inner_text("#supply-results") and "DSP-1" in p.inner_text("#supply-results")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/catch-"+("phone" if mobile else "desktop")+".png")
+    p.click("[data-catch]")
+    p.fill("#supply-form textarea","Inspect ice")
+    p.click("#supply-form button")
+    p.wait_for_selector("#supply-results :text('Awaiting independent release')")
+    hold=api("manager","state")["catchControls"][-1]
+    release=dict(harvestId=hold["harvestId"],previousId=hold["id"],status="Released",note="QA")
+    for role in ["viewer","operator","accountant","auditor","specialist"]:
+        api(role,"records/catchControls",release,403)
+    api("manager","records/catchControls",release,400)
+    p=visit("approver","catchDesk")
+    p.select_option("#supply-filter","Held")
+    p.click("[data-catch]")
+    p.fill("#supply-form textarea","Inspection completed")
+    p.click("#supply-form button")
+    p.wait_for_selector("#field-sheet",state="hidden")
+    assert api("manager","state")["catchControls"][-1]["status"]=="Released"
+    p=visit("auditor","catchDesk")
+    assert not p.locator("[data-catch]").count()
+    with p.expect_download() as trace:
+        p.click("#supply-export")
+    assert "INV-1" in trace.value.path().read_text(encoding="utf8")
+    print("Physical count, adjustment posting, catch trace, hold, independent release and export passed")
     p = visit("operator","handover")
     p.select_option("#round-shift","Morning")
     p.locator("#round-results [data-round-add]").first.click()

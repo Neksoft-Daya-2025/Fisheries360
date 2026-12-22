@@ -973,6 +973,16 @@ fn fulfilment_reservations_protect_stock_and_dispatch_delivery_are_bounded() {
     let mut steal=invoice.clone();steal["salesOrderId"]=other["id"].clone();let before=d.clone();assert!(apply(&mut d,"sales",&steal,"tester").is_err());assert_eq!(d,before);
     let sale=add(&mut d,"sales",invoice);
     assert!(reverse_financial(&mut d,"salesReservations",reservation["id"].as_str().unwrap(),"2026-12-04","test","tester").is_err());
+    let mut held=d.clone();
+    add(&mut held,"catchControls",json!({"harvestId":harvest["id"],"actorId":1,
+        "status":"Held","note":"Inspect shipment"}));
+    let shipment=json!({"date":"2026-12-03","saleId":sale["id"],"weight":12,
+        "reference":"HOLD-DSP","vehicle":"MP-DEMO","destination":"Buyer gate"});
+    let allocation=json!({"date":"2026-12-03","salesOrderId":order["id"],
+        "harvestId":harvest["id"],"weight":1,"reference":"HOLD-RES"});
+    for (kind,request) in [("dispatches",shipment),("salesReservations",allocation)] {
+        assert!(apply(&mut held,kind,&request,"tester").unwrap_err().contains("on hold"));
+    }
     let dispatch=add(&mut d,"dispatches",json!({"date":"2026-12-03","saleId":sale["id"],"weight":12,"reference":"DSP-1","vehicle":"MP-DEMO","destination":"Buyer gate"}));
     let payload=json!({"date":"2026-12-04","dispatchId":dispatch["id"],"weight":10,"reference":"POD-1","receivedBy":"Demo recipient"});
     add(&mut d,"deliveries",payload.clone());
@@ -1122,4 +1132,36 @@ fn shift_corrections_require_independent_review_and_completion() {
     set_status(&mut d,"tasks",task,&json!({"status":"Completed"}),"worker").unwrap();
     add(&mut d,"roundReviews",review);
     assert!(set_status(&mut d,"tasks",task,&json!({"status":"Pending"}),"worker").is_err());
+}
+
+#[test]
+fn inventory_count_requires_current_stock_and_exact_variance() {
+    let (mut d,_,item,_)=fixture();
+    let mut form=json!({"itemId":item,"book":99,"counted":96,"note":"Physical count"});
+    assert!(apply(&mut d,"stockCounts",&form,"worker").is_err());
+    form["book"]=json!(100);
+    let count=add(&mut d,"stockCounts",form);
+    let mut adjustment=json!({"date":"2026-12-02","itemId":item,"countId":count["id"],
+        "direction":"Decrease","quantity":3,"reason":"Damaged"});
+    assert!(apply(&mut d,"stockAdjustments",&adjustment,"worker").is_err());
+    adjustment["quantity"]=json!(4);
+    add(&mut d,"stockAdjustments",adjustment.clone());
+    assert!(apply(&mut d,"stockAdjustments",&adjustment,"worker").is_err());
+    assert_eq!(find(&d,"inventory",&item).unwrap()["quantity"],96.0);
+}
+
+#[test]
+fn catch_hold_blocks_sale_and_requires_another_reviewer() {
+    let (mut d,_,_,batch)=fixture();
+    let catch=add(&mut d,"harvests",json!({"batchId":batch,"date":"2026-12-02","count":10,"weight":5}));
+    let mut form=json!({"harvestId":catch["id"],"actorId":1,"note":"Quality check","status":"Held"});
+    let hold=add(&mut d,"catchControls",form.clone());
+    assert!(apply(&mut d,"sales",&form,"worker").unwrap_err().contains("on hold"));
+    form["status"]=json!("Released");
+    form["previousId"]=hold["id"].clone();
+    assert!(apply(&mut d,"catchControls",&form,"worker").is_err());
+    form["actorId"]=json!(2);
+    add(&mut d,"catchControls",form.clone());
+    assert!(ensure_saleable(&d,&catch["id"]).is_ok());
+    assert!(apply(&mut d,"catchControls",&form,"reviewer").is_err());
 }

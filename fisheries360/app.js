@@ -227,11 +227,12 @@ const workspaceSections = [
     ["Water & weather logs","water","readings waterActions monitoringProfiles weatherReadings weatherSettings"],
     ["Sensors & gateways","signal","devices deviceProfiles sensorMappings calibrations"],
     ["Catch planning","trend","harvestPlanner harvests"],
-    ["Stockroom","box","inventory stockAdjustments"],
+    ["Stockroom","box","stockDesk inventory stockAdjustments"],
     ["Equipment","settings","assets maintenance depreciationSchedules depreciationEntries"]
   ]],
   ["Buying & selling", [
     ["Purchasing","box","suppliers purchaseRequisitions purchaseOrders goodsReceipts purchases payments supplierDebitNotes supplierRefunds"],
+    ["Catch traceability","fish","catchDesk"],
     ["Sales & delivery","document","customers salesOrders salesReservations sales dispatches deliveries receipts"],
     ["Customer returns","refresh","customerCreditNotes customerRefunds returnsReport"]
   ]],
@@ -541,6 +542,7 @@ function render() {
   bindFarmBoard(k);
   bindInsights(k);
   bindRounds(k);
+  bindSupply(k);
   const rail=document.querySelector(".farm-home .unit-grid");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();
@@ -686,6 +688,10 @@ async function submitRecord(e) {
         form.querySelector('[name="farms"]').selectedOptions,
         (o) => Number(o.value),
       );
+  }
+  if(formPage==="stockAdjustments"){
+    const countId=editingDocument?.payload?.countId||form.querySelector("#f-itemId")?.dataset.countId;
+    if(countId)record.countId=countId;
   }
   requestPending = true;
   const submit = document.querySelector("#submit-record");

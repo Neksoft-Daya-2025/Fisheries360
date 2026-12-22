@@ -9,6 +9,16 @@ Object.assign(definitions, {
 
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
+  "Stock and catch control": [
+    ["Replenishment","Stock planning shows on-hand quantities, open orders and unfilled posted requests. Uncovered means the amount still needed to reach the minimum after both.",
+      "Check approval drafts and delivery dates before requesting more. A request goes through approval and does not increase stock.","stockDesk"],
+    ["Physical count","Count in the item's own unit. Record the quantity and explain any discrepancy. A count alone leaves the balance unchanged.",
+      "Draft the difference and enter a unit value for increases. Submit for approval. If stock has changed, refresh and count again.","stockDesk"],
+    ["Catch traceability","Each recorded catch has an ID linking the fish batch and unit to reservations, buyers, invoices, dispatches and delivery acknowledgements.",
+      "Search by delivery reference to find the farm unit. Uninvoiced weight may already be reserved. Delivered weight includes subsequent returns.","catchDesk"],
+    ["Hold and release","A hold stops new reservations, invoices and dispatches for that catch. It does not recall delivered goods or notify buyers.",
+      "Record a reason and follow up with affected customers. Another user with sales approval permission must enter evidence to release the catch.","catchDesk"]
+  ],
   "Shift work": [
     ["Walk the farm","Choose the date and shift, then select an unvisited pond, cage or tank. Check behaviour, water, equipment and barriers.",
       "Record actual measurements in Water quality. Choose Not checked when you could not inspect something. Both issues and skipped checks flag the round.","handover"],
@@ -96,6 +106,10 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-22",title:"Stock planning and catch controls",items:[
+    ["Stock planning","Compare incoming supplies and recorded counts. Send a difference for approval.","stockDesk"],
+    ["Catch traceability","Search buyer and delivery records, place holds and record independent releases.","catchDesk"]
+  ]},
   {date:"2026-12-22",title:"Field operations and oversight",items:[
     ["Shift handover","Log a checklist from a unit profile or the quick menu. Review coverage by shift.","handover"],
     ["Operations review","Review exceptions, assign corrections, check completion and export the filtered register.","oversight"]

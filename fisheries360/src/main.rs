@@ -347,7 +347,10 @@ async fn add_record(
             workflow::open_period(&tx, farm, &workflow::posting_date(&kind, &v)?)?;
         }
         let mut payload = v.clone();
-        if matches!(kind.as_str(), "fieldRounds" | "roundReviews") {
+        if kind == "catchControls" && v["status"] == "Released" {
+            policy::require(&tx, &u, farm, "sales.approve")?;
+        }
+        if matches!(kind.as_str(), "fieldRounds" | "roundReviews" | "catchControls") {
             payload.as_object_mut().ok_or_else(|| invalid("Expected a record."))?
                 .insert("actorId".into(), json!(u.id));
         }
