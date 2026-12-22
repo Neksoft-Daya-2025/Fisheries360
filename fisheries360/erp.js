@@ -53,19 +53,17 @@ const definitions = {
     ],
   },
   ponds: {
-    title: "Ponds, cages & tanks",
+    title: "Ponds & tanks",
     group: "Production",
     icon: "▦",
     description: "Culture units, species and pond-specific oxygen limits.",
     fields: [
       ...named,
       field("species", "Species"),
-      field("unitType","Unit type","select",["Pond","Square cage","Tank"]),
-      {...field("layoutSlot","Map position (A1 to Z99)"),optional:true},
-      {...field("area", "Area (ha) · 36 m² = 0.0036 ha", "number"),min:0.000001,step:0.000001},
+      field("area", "Area (ha)", "number"),
       field("oxygenMin", "Minimum oxygen alert (mg/L)", "number"),
     ],
-    columns: ["name", "unitType", "layoutSlot", "species", "area", "oxygenMin"],
+    columns: ["name", "species", "area", "oxygenMin"],
   },
   batches: {
     title: "Stocking & batches",
@@ -75,7 +73,7 @@ const definitions = {
       "Start a culture cycle and follow live population through harvest.",
     fields: [
       ...named,
-      relation("pondId", "Pond, cage or tank", "ponds"),
+      relation("pondId", "Pond", "ponds"),
       field("species", "Species"),
       when,
       field("stock", "Stocking count", "integer"),
@@ -125,7 +123,7 @@ const definitions = {
     description:
       "Record measured water conditions; readings are not simulated.",
     fields: [
-      relation("pondId", "Pond, cage or tank", "ponds"),
+      relation("pondId", "Pond", "ponds"),
       when,
       field("oxygen", "Dissolved oxygen (mg/L)", "number"),
       field("ph", "pH", "number"),
@@ -168,7 +166,7 @@ const definitions = {
     ],
   },
   harvests: {
-    title: "Catch register",
+    title: "Harvest register",
     group: "Production",
     icon: "⊞",
     description: "Partial and final harvests with count and saleable weight.",
@@ -395,13 +393,12 @@ const definitions = {
     title: "Maintenance",
     group: "People & equipment",
     icon: "⚒",
-    description: "Schedule equipment service. Leave the interval blank for a one-off job. Record work and parts on the service board.",
+    description: "Schedule equipment maintenance and mark completed work.",
     fields: [
       relation("assetId", "Asset", "assets"),
       field("name", "Maintenance activity"),
       field("dueDate", "Due date", "date"),
       field("owner", "Responsible person"),
-      {...field("intervalDays","Repeat after completion (days, optional)","integer"),min:1,max:3650,optional:true},
     ],
     columns: ["name", "assetId", "dueDate", "owner", "status"],
   },
@@ -412,7 +409,7 @@ const definitions = {
     description: "Assign and track pond-level work.",
     fields: [
       field("name", "Activity"),
-      relation("pondId", "Pond, cage or tank", "ponds"),
+      relation("pondId", "Pond", "ponds"),
       field("dueDate", "Due date", "date"),
       field("owner", "Assigned to"),
     ],
@@ -426,7 +423,7 @@ const definitions = {
       "Register devices and issue tokens for the local HTTP gateway. Hardware-specific protocol adapters are required.",
     fields: [
       ...named,
-      relation("pondId", "Pond, cage or tank", "ponds"),
+      relation("pondId", "Pond", "ponds"),
       field("protocol", "Protocol", "select", [
         "HTTP gateway",
         "MQTT adapter",
@@ -484,9 +481,7 @@ const labels = {
   pondCount: "Ponds",
   liveStock: "Live stock",
   disabled: "Account status",
-  pondId: "Unit",
-  unitType: "Unit type",
-  layoutSlot: "Position",
+  pondId: "Pond",
   batchId: "Batch",
   itemId: "Stock item",
   supplierId: "Supplier",
@@ -553,14 +548,7 @@ function money(value) {
     maximumFractionDigits: 2,
   }).format((Number(value) || 0) / 100);
 }
-function unitTypeLabel(unit) {
-  return ["Pond", "Square cage", "Tank"].includes(unit.unitType) ? unit.unitType : "Type not set";
-}
 function list(k) {
-  if (k === "ponds" && Array.isArray(data?.ponds)) {
-    return data.ponds.filter(p => typeof p?.id === "string" && p.id.trim() &&
-      typeof p.name === "string" && p.name.trim() && !p.reversed && !p.archived && !p.deleted);
-  }
   return Array.isArray(data?.[k]) ? data[k].filter((r) => !r.reversed) : [];
 }
 function referenceName(source, id) {
@@ -595,8 +583,6 @@ function outstanding(kind, r) {
 }
 
 function valueFor(k, r, c) {
-  if(k==="ponds" && c==="area")return Number(r.area).toLocaleString("en-IN",{maximumFractionDigits:6});
-  if(k==="ponds" && c==="unitType")return unitTypeLabel(r);
   const monitored=monitoringValue(k,r,c);if(monitored!==undefined)return monitored;
   const financial=financeValue(k,r,c);if(financial!==undefined)return financial;
   const commerce = commerceValue(k, r, c);
@@ -682,7 +668,7 @@ function rowsTable(k, rows, columns, interactive = true) {
       const cells = columns.map((c) => displayCell(k, r, c));
       if (interactive)
         cells.push(
-          `<button class="text-button" data-view="${esc(r.id)}">View</button>${k === "devices" && hasPermission("devices.update") ? `<button class="text-button" data-device-key="${esc(r.id)}">Issue / rotate token</button>` : ""}${k === "users" && canWrite(k) && r.id !== user.id ? ` <button class="text-button" data-access="${esc(r.id)}">${r.disabled ? "Enable" : "Disable"}</button>` : ""}${["costCentres", "projects", "ponds", "suppliers", "customers", "employees", "farms", "users"].includes(k) && canUpdate(k) ? ` <button class="text-button" data-edit="${esc(r.id)}">Edit</button>` : ""}${k==="maintenance"?'<a href="#serviceBoard">Service board</a>':""}${k==="tasks" && canUpdate(k) ? ` <button class="text-button" data-status="${esc(r.id)}">${r.status === "Completed" ? "Reopen" : "Complete"}</button>` : ""}`,
+          `<button class="text-button" data-view="${esc(r.id)}">View</button>${k === "devices" && hasPermission("devices.update") ? `<button class="text-button" data-device-key="${esc(r.id)}">Issue / rotate token</button>` : ""}${k === "users" && canWrite(k) && r.id !== user.id ? ` <button class="text-button" data-access="${esc(r.id)}">${r.disabled ? "Enable" : "Disable"}</button>` : ""}${["costCentres", "projects", "ponds", "suppliers", "customers", "employees", "farms", "users"].includes(k) && canUpdate(k) ? ` <button class="text-button" data-edit="${esc(r.id)}">Edit</button>` : ""}${["tasks", "maintenance"].includes(k) && canUpdate(k) ? ` <button class="text-button" data-status="${esc(r.id)}">${r.status === "Completed" ? "Reopen" : "Complete"}</button>` : ""}`,
         );
       return cells;
     }),
@@ -789,10 +775,6 @@ function productionCharts(active) {
         : '<p class="empty">No active stock recorded.</p>'}</section>
     </div>`;
 }
-function unitNoun() {
-  const units = list("ponds");
-  return units.length && units.every(p => p.unitType === "Pond") ? "ponds" : "units";
-}
 function dashboard() {
   const s = farmSummary();
   const finance = hasPermission("finance.read");
@@ -800,8 +782,7 @@ function dashboard() {
   if (!hasPermission("production.read")) {
     return `<section class="panel"><h2>Farm workspace</h2><div class="actions">${["tasks","inventory","iot","employees","reports","documents","myWorkspace"].filter(canReadModule).map(k => `<a class="text-button" href="#${k}">${esc(definitions[k]?.title || "Performance & reports")} →</a>`).join("")}</div></section>`;
   }
-  const unitIds = new Set(list("ponds").map(p => p.id));
-  const active = list("batches").filter((b) => unitIds.has(b.pondId) && !b.closed && liveCount(b) > 0);
+  const active = list("batches").filter((b) => !b.closed && liveCount(b) > 0);
   const low = list("inventory").filter((i) => i.quantity < i.minimum);
   const oxygen = list("ponds")
     .map((p) => ({ pond: p, reading: latestReading(p) }))
@@ -816,7 +797,7 @@ function dashboard() {
       `${num(i.quantity)} ${i.unit} remaining. Reorder level ${num(i.minimum)}.`,
     ]),
   ];
-  return `${waterPreviewPanel()}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered ${unitNoun()}`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").filter(r=>unitIds.has(r.pondId)).length),`Recorded across all ${unitNoun()}`,"▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
+  return `${waterPreviewPanel()}<div class="stats">${metric("Active culture batches", num(active.length), `${list("ponds").length} registered ponds`, "▦")}${metric("Live population", num(active.reduce((n, b) => n + liveCount(b), 0)), "Recorded stocking minus losses and harvests")}${finance ? `${metric("Customer receivables", money(s.receivable), "Outstanding sales invoices", "₹")}${metric("Operating result", money(s.net), "Recorded revenue less posted expenses", "↗")}` : `${metric("Water readings",num(list("readings").length),"Recorded across all ponds","▦")}${metric("Growth samples",num(list("samples").length),"Recorded across all batches","↗")}`}</div>${monitoringSummary()}${productionCharts(active)}<div class="two-col"><section class="panel"><div class="section-head"><div><h2>Production overview</h2><small>Measured records · selected farm</small></div><a class="text-button" href="#batches">All batches →</a></div>${
     active.length
       ? table(
           ["Batch / pond", "Live count", "Latest avg wt", "Recorded feed"],
@@ -837,7 +818,7 @@ function dashboard() {
           }),
         )
       : '<div class="empty">Start a batch from Stocking & batches to track a new culture cycle.<br>Earlier pond and feed records remain available as legacy data.</div>'
-  }</section><section class="panel"><div class="section-head"><h2>Needs attention</h2><span class="count">${alerts.length} alerts</span></div>${alerts.length ? alerts.map((a) => `<div class="alert"><span class="alert-icon">!</span><div><strong>${esc(a[0])}</strong><p>${esc(a[1])}</p></div></div>`).join("") : '<p class="subtitle">No stock or oxygen alerts from recorded data.</p>'}<p class="chart-caption">${list("ponds").filter((p) => !latestReading(p)).length} ${unitNoun()} have no measured water readings. Connection freshness and calibration status are shown in Water & IoT monitor.</p></section></div><div class="${finance && audit ? "two-col" : ""}">${finance ? `<section class="panel"><div class="section-head"><h2>Farm accounts</h2><a class="text-button" href="#reports">Reports →</a></div><div class="account-grid"><div><small>Recorded revenue</small><strong>${money(s.income)}</strong></div><div><small>Posted expenses</small><strong>${money(s.costs)}</strong></div><div><small>Supplier payables</small><strong>${money(s.payable)}</strong></div><div><small>Cash / bank ledger</small><strong>${money(s.cash)}</strong></div></div><p class="chart-caption">All-time ledger figures; excludes legacy unvalued stock and statutory tax adjustments.</p></section>` : ""}${audit ? `<section class="panel"><div class="section-head"><h2>Recent activity</h2><a class="text-button" href="#audit">Audit trail →</a></div>${
+  }</section><section class="panel"><div class="section-head"><h2>Needs attention</h2><span class="count">${alerts.length} alerts</span></div>${alerts.length ? alerts.map((a) => `<div class="alert"><span class="alert-icon">!</span><div><strong>${esc(a[0])}</strong><p>${esc(a[1])}</p></div></div>`).join("") : '<p class="subtitle">No stock or oxygen alerts from recorded data.</p>'}<p class="chart-caption">${list("ponds").filter((p) => !latestReading(p)).length} ponds have no measured water readings. Connection freshness and calibration status are shown in Water & IoT monitor.</p></section></div><div class="${finance && audit ? "two-col" : ""}">${finance ? `<section class="panel"><div class="section-head"><h2>Farm accounts</h2><a class="text-button" href="#reports">Reports →</a></div><div class="account-grid"><div><small>Recorded revenue</small><strong>${money(s.income)}</strong></div><div><small>Posted expenses</small><strong>${money(s.costs)}</strong></div><div><small>Supplier payables</small><strong>${money(s.payable)}</strong></div><div><small>Cash / bank ledger</small><strong>${money(s.cash)}</strong></div></div><p class="chart-caption">All-time ledger figures; excludes legacy unvalued stock and statutory tax adjustments.</p></section>` : ""}${audit ? `<section class="panel"><div class="section-head"><h2>Recent activity</h2><a class="text-button" href="#audit">Audit trail →</a></div>${
     list("audit")
       .slice(-4)
       .reverse()

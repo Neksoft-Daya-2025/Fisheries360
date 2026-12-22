@@ -74,7 +74,6 @@ pub fn apply(d: &mut Value, k: &str, v: &Value, rid: &str) -> Result<Value> {
         "salesReservations" => {
             let order=reference(d,"salesOrders",v,"salesOrderId")?;
             let harvest=reference(d,"harvests",v,"harvestId")?;
-            ensure_saleable(d,&harvest["id"])?;
             after(&on,&order)?;after(&on,&harvest)?;
             let batch=find(d,"batches",harvest["batchId"].as_str().unwrap())?;
             if !order["species"].as_str().unwrap().eq_ignore_ascii_case(batch["species"].as_str().unwrap()) {return Err("Harvest species must match the sales order.".into());}
@@ -90,7 +89,6 @@ pub fn apply(d: &mut Value, k: &str, v: &Value, rid: &str) -> Result<Value> {
         }
         "dispatches" => {
             let sale=reference(d,"sales",v,"saleId")?;after(&on,&sale)?;
-            ensure_saleable(d,&sale["harvestId"])?;
             let key=sale["id"].as_str().unwrap();let weight=n(v,"weight",0.01,1e9)?;
             if weight>sale["weight"].as_f64().unwrap()-sum(d,"dispatches","saleId",key,"weight")-sum(d,"customerCreditNotes","saleId",key,"weight")+1e-8 {return Err("Dispatch exceeds the undelivered invoice weight after returns.".into());}
             unique_reference(d,k,v)?;

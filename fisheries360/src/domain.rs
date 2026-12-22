@@ -12,8 +12,6 @@ mod finance;
 mod harvest;
 #[path = "monitoring.rs"]
 mod monitoring;
-#[path = "care.rs"]
-mod care;
 pub use monitoring::METRICS as WATER_METRICS;
 #[path = "payroll_rules.rs"]
 mod payroll_rules;
@@ -33,7 +31,6 @@ pub const COLLECTIONS: &[&str] = &[
     "farmProfiles",
     "speciesPlans",
     "monitoringProfiles",
-    "alertEvents",
     "waterActions",
     "fishObservations",
     "calibrations",
@@ -72,10 +69,6 @@ pub const COLLECTIONS: &[&str] = &[
     "inventory",
     "stockAdjustments",
     "feed",
-    "stockCounts",
-    "catchControls",
-    "fieldRounds",
-    "roundReviews",
     "tasks",
     "batches",
     "samples",
@@ -83,8 +76,6 @@ pub const COLLECTIONS: &[&str] = &[
     "readings",
     "treatments",
     "harvests",
-    "supplierActivity",
-    "customerActivity",
     "suppliers",
     "customers",
     "purchases",
@@ -97,8 +88,6 @@ pub const COLLECTIONS: &[&str] = &[
     "attendance",
     "payroll",
     "assets",
-    "healthEvents",
-    "serviceEvents",
     "maintenance",
     "devices",
     "journal",
@@ -169,25 +158,6 @@ fn date(v: &Value, k: &str) -> Result<String> {
 fn paise(v: &Value, k: &str) -> Result<i64> {
     Ok((n(v, k, 0.01, 1e9)? * 100.0).round() as i64)
 }
-fn unit_layout(d: &Value, input: &Value, record: &mut Value, existing: Option<&str>) -> Result<()> {
-    if input.get("unitType").is_some() {
-        record["unitType"] = json!(choice(input,"unitType",&["Pond","Square cage","Tank"])?);
-    }
-    if let Some(slot) = input.get("layoutSlot") {
-        let label = slot.as_str().ok_or("Invalid map position")?.trim().to_ascii_uppercase();
-        if !label.is_empty() {
-            if !matches!(label.as_bytes(), [b'A'..=b'Z', b'1'..=b'9'] | [b'A'..=b'Z', b'1'..=b'9', b'0'..=b'9']) {
-                return Err("Use a map position from A1 to Z99.".into());
-            }
-            if rows(d,"ponds").iter().any(|p| p["layoutSlot"] == label && p["id"].as_str() != existing) {
-                return Err("This map position is already occupied.".into());
-            }
-        }
-        record["layoutSlot"] = json!(label);
-    }
-    Ok(())
-}
-
 fn choice(v: &Value, k: &str, values: &[&str]) -> Result<String> {
     let t = s(v, k)?;
     if !values.contains(&t.as_str()) {
@@ -301,16 +271,6 @@ pub fn apply(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> {
     *d = next;
     Ok(record)
 }
-fn ensure_saleable(d:&Value, harvest:&Value) -> Result<()> {
-    let catch=find(d,"harvests",harvest.as_str().ok_or("Missing catch.")?)?;
-    let batch=reference(d,"batches",&catch,"batchId")?;
-    care::available(d,&batch["pondId"])?;
-    if rows(d,"catchControls").iter().rev().find(|r|r["harvestId"]==*harvest)
-        .is_some_and(|r|r["status"]!="Released") {
-        return Err("Catch on hold. An independent release is required.".into());
-    }
-    Ok(())
-}
 fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> {
     ensure_masters(d);
     if !v.is_object() {
@@ -341,9 +301,7 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         "ponds" => {
             let name = s(v, "name")?;
             unique(d, k, &name)?;
-            let mut unit = json!({"name":name,"species":s(v,"species")?,"area":n(v,"area",0.000001,1e6)?,"oxygenMin":n(v,"oxygenMin",0.1,20.0)?,"oxygen":null,"ph":null,"temp":null});
-            unit_layout(d,v,&mut unit,None)?;
-            unit
+            json!({"name":name,"species":s(v,"species")?,"area":n(v,"area",0.01,1e6)?,"oxygenMin":n(v,"oxygenMin",0.1,20.0)?,"oxygen":null,"ph":null,"temp":null})
         }
         "inventory" => {
             let name = s(v, "name")?;
@@ -357,57 +315,6 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             post(d, &rid, &today, "Inventory", "Opening equity", total as i64);
             json!({"name":name,"category":choice(v,"category",&["Feed","Treatment","Consumables"] )?,"unit":s(v,"unit")?,"quantity":qty,"minimum":n(v,"minimum",0.0,1e9)?,"valuePaise":total as i64})
         }
-        "supplierActivity" | "customerActivity" => {
-            let register=if k=="supplierActivity" {"suppliers"} else {"customers"};
-            let party=reference(d,register,v,"partyId")?;
-            let action=choice(v,"action",&["Contact","Update","Archive","Contract","Renew","End","Note"])?;
-            let previous=if matches!(action.as_str(),"Contact"|"Contract"|"Note"){None}else{
-                let prev=reference(d,k,v,"previousId")?;
-                if prev["partyId"]!=party["id"] || rows(d,k).iter().any(|e|e["previousId"]==prev["id"]){
-                    return Err("Partner record changed. Refresh before continuing.".into());
-                }
-                let contact=matches!(action.as_str(),"Update"|"Archive");
-                if !(if contact {matches!(prev["action"].as_str(),Some("Contact"|"Update"))}
-                    else {matches!(prev["action"].as_str(),Some("Contract"|"Renew"))}) {
-                    return Err("Invalid partner history step.".into());
-                }
-                Some(prev)
-            };
-            let mut entry=json!({"date":today,"partyId":party["id"],"action":action,
-                "previousId":previous.as_ref().map(|p|&p["id"]),"note":s(v,"note")?});
-            match action.as_str(){
-                "Contact"|"Update"=>{
-                    entry["name"]=json!(s(v,"name")?);
-                    entry["role"]=json!(s(v,"role")?);
-                    entry["contact"]=json!(s(v,"contact")?);
-                }
-                "Contract"|"Renew"=>{
-                    let start=date(v,"start")?;
-                    let end=date(v,"end")?;
-                    let reminder=date(v,"reminder")?;
-                    if end<start||reminder>end {
-                        return Err("Expiry must be on or after the start and reminder dates.".into());
-                    }
-                    let code=if let Some(p)=previous {
-                        if end.as_str()<=p["end"].as_str().unwrap_or("") {return Err("Renewal must extend the previous expiry.".into());}
-                        s(&p,"reference")?
-                    } else {
-                        let code=s(v,"reference")?;
-                        if rows(d,k).iter().any(|e|e["partyId"]==party["id"]&&e["reference"].as_str().is_some_and(|x|x.eq_ignore_ascii_case(&code))){
-                            return Err("Contract reference already used for this partner.".into());
-                        }
-                        code
-                    };
-                    entry["reference"]=json!(code);
-                    entry["start"]=json!(start);
-                    entry["end"]=json!(end);
-                    entry["reminder"]=json!(reminder);
-                    entry["owner"]=json!(s(v,"owner")?);
-                }
-                _=>{}
-            }
-            entry
-        }
         "suppliers" | "customers" => {
             let name = s(v, "name")?;
             unique(d, k, &name)?;
@@ -415,7 +322,6 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         }
         "batches" => {
             let pond = reference(d, "ponds", v, "pondId")?;
-            care::available(d,&pond["id"])?;
             let name = s(v, "name")?;
             unique(d, k, &name)?;
             if rows(d, k).iter().any(|b| {
@@ -486,7 +392,6 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         "harvests" => {
             let on = date(v, "date")?;
             let b = active_batch(d, v, &on)?;
-            care::available(d,&b["pondId"])?;
             let bid = b["id"].as_str().unwrap();
             let count = whole(v, "count")?;
             if count > live_count(d, bid) {
@@ -499,50 +404,12 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             }
             json!({"batchId":b["id"],"date":on,"count":count,"weight":n(v,"weight",0.01,1e9)?})
         }
-        "catchControls" => {
-            let catch = reference(d,"harvests",v,"harvestId")?;
-            let previous = rows(d,k).iter().rev().find(|r|r["harvestId"]==catch["id"]);
-            if previous.map(|r|&r["id"]).unwrap_or(&Value::Null)!=&v["previousId"] {
-                return Err("Catch status changed. Refresh before continuing.".into());
-            }
-            let status = choice(v,"status",&["Held","Released"])?;
-            let actor_id = v["actorId"].as_i64().ok_or("Recorder required.")?;
-            let held = previous.is_some_and(|r|r["status"]=="Held");
-            if held != (status=="Released") {
-                return Err("Only a held catch can be released or a clear catch held.".into());
-            }
-            if held && previous.is_some_and(|r|r["actorId"]==actor_id) {
-                return Err("Another reviewer must release this catch.".into());
-            }
-            json!({"date":today,"status":status,"actorId":actor_id,"previousId":v["previousId"],
-                "harvestId":catch["id"],"note":s(v,"note")?})
-        }
-        "stockCounts" => {
-            let item = reference(d,"inventory",v,"itemId")?;
-            let book = n(v,"book",0.,1e15)?;
-            if (book-item["quantity"].as_f64().unwrap_or_default()).abs()>1e-8 {
-                return Err("Stock changed. Refresh and recount.".into());
-            }
-            let counted = n(v,"counted",0.,1e12)?;
-            json!({"date":today,"itemId":item["id"],"book":book,"counted":counted,
-                "variance":counted-book,"note":s(v,"note")?})
-        }
         "stockAdjustments" => {
             let item = reference(d, "inventory", v, "itemId")?;
             let on = date(v, "date")?;
             let direction = choice(v, "direction", &["Increase", "Decrease"])?;
             let qty = n(v, "quantity", 0.01, 1e9)?;
             let reason = s(v, "reason")?;
-            if !v["countId"].is_null() {
-                let count = reference(d,"stockCounts",v,"countId")?;
-                let signed = if direction=="Increase" {qty} else {-qty};
-                if rows(d,"stockCounts").iter().rev().find(|c|c["itemId"]==item["id"])!=Some(&count)
-                    || (n(&count,"book",0.,1e15)?-n(&item,"quantity",0.,1e15)?).abs()>1e-8
-                    || (signed-n(&count,"variance",-1e15,1e15)?).abs()>1e-8
-                    || rows(d,k).iter().any(|r|r["countId"]==count["id"] && r["reversed"]!=true) {
-                    return Err("Count already adjusted, stale or mismatched. Refresh and recount.".into());
-                }
-            }
             let cost = if direction == "Decrease" {
                 let cost = issue(d, &item, qty)?;
                 post(
@@ -579,7 +446,7 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
                 );
                 total as i64
             };
-            json!({"itemId":item["id"],"date":on,"direction":direction,"quantity":qty,"costPaise":cost,"reason":reason,"countId":v["countId"]})
+            json!({"itemId":item["id"],"date":on,"direction":direction,"quantity":qty,"costPaise":cost,"reason":reason})
         }
         "purchases" => {
             let supplier = reference(d, "suppliers", v, "supplierId")?;
@@ -622,7 +489,6 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         }
         "sales" => {
             let h = reference(d, "harvests", v, "harvestId")?;
-            ensure_saleable(d,&h["id"])?;
             let customer = reference(d, "customers", v, "customerId")?;
             let on = date(v, "date")?;
             after(&on, &h)?;
@@ -745,62 +611,9 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             post(d, &rid, &on, "Fixed assets", &cash, amount);
             json!({"name":name,"category":s(v,"category")?,"date":on,"amountPaise":amount,"serial":s(v,"serial")?})
         }
-        "healthEvents" => care::health(d,v)?,
-        "maintenance" => care::schedule(d,v)?,
-        "serviceEvents" => care::service(d,v,actor)?,
-        "fieldRounds" => {
-            let pond = reference(d, "ponds", v, "pondId")?;
-            let on = date(v, "date")?;
-            // Local calendar dates can be one day ahead of UTC.
-            if on > (Utc::now() + chrono::Duration::hours(14)).date_naive().to_string() {
-                return Err("A field round cannot be recorded in the future.".into());
-            }
-            let shift = choice(v, "shift", &["Morning", "Afternoon", "Night"])?;
-            let checks = &["Checked", "Issue", "Not checked"];
-            let mut round = json!({"date":on,"shift":shift,"pondId":pond["id"],
-                "actorId":v["actorId"].as_i64().ok_or("Recorder required.")?,
-                "note":s(v,"note")?});
-            let mut flagged = false;
-            for key in ["fishCheck", "waterCheck", "equipmentCheck", "barrierCheck"] {
-                let outcome = choice(v, key, checks)?;
-                flagged |= outcome != "Checked";
-                round[key] = json!(outcome);
-            }
-            round["flagged"] = json!(flagged);
-            round
-        }
-        "roundReviews" => {
-            let round = reference(d, "fieldRounds", v, "roundId")?;
-            let reviewer = v["actorId"].as_i64().ok_or("Reviewer required.")?;
-            if round["actorId"] == reviewer {
-                return Err("A different person must review this round.".into());
-            }
-            let previous = rows(d,k).iter().rev().find(|r| r["roundId"] == round["id"]);
-            if previous.map(|r| &r["id"]).unwrap_or(&Value::Null) != &v["previousId"] {
-                return Err("The review changed. Refresh before continuing.".into());
-            }
-            if let Some(last) = previous {
-                if last["status"] == "Verified" {
-                    return Err("Already verified.".into());
-                }
-                if reference(d,"tasks",last,"taskId")?["status"] != "Completed" {
-                    return Err("Complete the corrective task before reviewing again.".into());
-                }
-            }
-            let status = choice(v,"status",&["Verified","Correction required"])?;
-            let note = s(v,"note")?;
-            let mut review = json!({"roundId":round["id"],"previousId":v["previousId"],
-                "actorId":reviewer,"date":today,"status":status,"note":note});
-            if status == "Correction required" {
-                let due = date(v,"dueDate")?;
-                if due.as_str() < round["date"].as_str().unwrap_or("") {
-                    return Err("The due date cannot precede the field round.".into());
-                }
-                let task = apply_inner(d, "tasks", &json!({"name":note,"dueDate":due,
-                    "owner":s(v,"owner")?,"pondId":round["pondId"]}), actor)?;
-                review["taskId"] = task["id"].clone();
-            }
-            review
+        "maintenance" => {
+            let a = reference(d, "assets", v, "assetId")?;
+            json!({"assetId":a["id"],"name":s(v,"name")?,"dueDate":date(v,"dueDate")?,"owner":s(v,"owner")?,"status":"Pending"})
         }
         "tasks" => {
             let p = reference(d, "ponds", v, "pondId")?;
@@ -864,15 +677,7 @@ pub fn set_status(d: &mut Value, k: &str, key: &str, v: &Value, actor: &str) -> 
     if k != "tasks" && k != "maintenance" {
         return Err("This register is append-only.".into());
     }
-    if k=="maintenance" && (find(d,k,key)?["intervalDays"].as_i64().unwrap_or(0)>0 ||
-        rows(d,"serviceEvents").iter().any(|e|e["jobId"]==key)) {
-        return Err("Use the service board to record this job.".into());
-    }
     let status = choice(v, "status", &["Pending", "Completed"])?;
-    if k == "tasks" && status == "Pending" && rows(d,"roundReviews").iter().any(|r|
-        r["taskId"] == key && rows(d,"roundReviews").iter().any(|next| next["previousId"] == r["id"])) {
-        return Err("Reviewed corrections cannot be reopened. Create a new task.".into());
-    }
     let r = d[k]
         .as_array_mut()
         .unwrap()
@@ -910,8 +715,7 @@ pub fn update_master(d: &mut Value, k: &str, key: &str, v: &Value, actor: &str) 
         "costCentres" | "projects" => {},
         "ponds" => {
             record["species"] = json!(s(v, "species")?);
-            record["area"] = json!(n(v, "area", 0.000001, 1e6)?);
-            unit_layout(d,v,&mut record,Some(key))?;
+            record["area"] = json!(n(v, "area", 0.01, 1e6)?);
             record["oxygenMin"] = json!(n(v, "oxygenMin", 0.1, 20.0)?);
         }
         "employees" => {
@@ -999,9 +803,6 @@ fn reverse_inner(
         .contains(&k)
     {
         return Err("This transaction type does not support financial reversal.".into());
-    }
-    if k=="stockAdjustments" && rows(d,"serviceEvents").iter().any(|r|r["issueId"]==key) {
-        return Err("This parts issue is linked to a completed service.".into());
     }
     let original = find(d, k, key)?;
     commerce::reverse_checks(d, k, key)?;

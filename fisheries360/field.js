@@ -1,5 +1,5 @@
 "use strict";
-const fieldKinds = {feed:"Feeding",mortality:"Mortality",samples:"Growth sample",readings:"Water test",fieldRounds:"Shift round"};
+const fieldKinds = {feed:"Feeding",mortality:"Mortality",samples:"Growth sample",readings:"Water test"};
 function fieldChoices(){
   return Object.keys(fieldKinds).filter(k=>canReadModule(k)&&canWrite(k));
 }
@@ -11,18 +11,43 @@ function fieldDock(k){
     `<a href="#${key}" ${k===key?'aria-current="page"':""}>${uiIcon(icon)}${label}</a>`:"";
   const alerts=canReadModule("monitoring")?waterAlerts():null;
   return `<nav class="field-dock" aria-label="Field navigation">
-    ${link("overview","grid","Overview")}${link("ponds","fish","Farms")}
-    ${fieldChoices().length?`<button id="field-add">${uiIcon("plus")}Add</button>`:""}
+    ${link("overview","grid","Home")}${link("ponds","fish","Ponds")}
+    ${fieldChoices().length?`<button id="field-add">${uiIcon("plus")}Record</button>`:""}
     ${alerts?`<button id="field-alerts">${uiIcon("bell")}Alerts${alerts.length?`<b>${alerts.length}</b>`:""}</button>`:""}
     <button id="field-menu">${uiIcon("menu")}More</button></nav>`;
 }
-function openQuickRecord(){
-    const sheet=fieldSheet("Record activity",fieldChoices().map(k=>`<button data-kind="${k}">${uiIcon({feed:"box",mortality:"fish",samples:"trend",readings:"water",fieldRounds:"checklist"}[k])}${fieldKinds[k]}</button>`).join(""));
-    sheet.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
-      sheet.close();
-      if(fieldChoices().includes(b.dataset.kind))openForm(b.dataset.kind);
-    });
-  }
+function pondDeck(k){
+  if((phoneLayout&&!phoneLayout.matches)||!["overview","ponds"].includes(k)||!canReadModule("monitoring"))return "";
+  const ponds=list("ponds");
+  const links=[["weather","weather","Weather"],["fishMonitoring","fish","Fish health"],["iot","signal","Devices"],["harvestPlanner","checklist","Catch plan"]];
+  return `<section class="field-ponds" aria-label="Pond conditions">
+    ${k==="overview"?`<div class="field-tools">${links.filter(([key])=>canReadModule(key)).map(([key,icon,title])=>`<a href="#${key}">${uiIcon(icon)}${title}</a>`).join("")}</div>`:""}
+    ${ponds.length?`<div class="field-label"><h2>My ponds · ${ponds.length}</h2>${k==="overview"?'<a href="#ponds">View all →</a>':""}</div>`:""}
+    <div class="${k==="overview"?"pond-rail":"pond-stack"}">${ponds.map(p=>{
+      const batches=list("batches").filter(b=>b.pondId===p.id&&!b.closed&&liveCount(b)>0);
+      const species=[...new Set(batches.map(b=>b.species))].join(", ")||p.species;
+      const latest=list("readings").filter(r=>r.pondId===p.id).sort((a,b)=>measurementTime(b)-measurementTime(a))[0];
+      const population=batches.reduce((total,b)=>total+liveCount(b),0);
+      return `<article class="field-card">
+        <a class="pond-cover" href="#monitoring" data-pond="${esc(p.id)}">
+          <strong>${esc(p.name)} ›</strong><span>${esc(species)} · ${num(population)} fish</span>
+          <svg viewBox="0 0 116 76" aria-hidden="true"><path fill="#83edef" opacity=".23" d="M0 52Q30 39 56 53T116 50V76H0Z"/><g fill="#c0fff6"><path d="M20 31Q45 3 76 30L94 16Q89 31 94 45L76 34Q47 59 20 31"/><path d="M40 18L61 9L67 24M48 41L68 52L66 37"/><circle cx="14" cy="16" r="3"/><circle cx="24" cy="8" r="2"/></g><circle cx="34" cy="29" r="3" fill="#064b62"/><path d="M46 20Q54 30 46 41" fill="none" stroke="#168487" stroke-width="2"/></svg>
+        </a>
+        <div class="field-meters">${waterMetrics.slice(0,4).map(([key,label,unit],i)=>{
+          const s=metricState(p,key);
+          const bounded=Number.isFinite(s.min)||Number.isFinite(s.max);
+          const ratio=s.r?Math.min(1,Math.max(0,(s.value-(s.min??0))/((s.max??(s.min?2*s.min:waterMetrics[i][4]))-(s.min??0)||1))):0;
+          return `<a href="#monitoring" data-pond="${esc(p.id)}" data-metric="${key}" class="${!s.r||s.stale?"old":s.problem?"risk":""}">
+            <span>${["Temp","Oxygen","pH","Turbidity"][i]}</span>
+            <b>${s.r?num(s.value):"—"}</b><small>${key==="ph"?"pH":unit}</small>
+            <meter min="0" max="1" value="${ratio}" aria-label="${label} relative scale"></meter>
+            <small>${!s.r?"Missing":s.stale?"Stale":s.problem|| (bounded?"In range":"No limits")}</small>
+          </a>`;
+        }).join("")}</div>
+        <small class="field-time">Last sample · ${esc(latest?.measuredAt?new Date(latest.measuredAt).toLocaleString("en-IN"):latest?.date||"None")}</small>
+      </article>`;
+    }).join("")}</div></section>`;
+}
 function fieldSheet(title,html){
   const dialog=document.querySelector("#field-sheet");
   dialog.innerHTML=`<div class="section-head"><h2 id="sheet-title">${esc(title)}</h2><button aria-label="Close" type="button">×</button></div>${html}`;
@@ -34,11 +59,16 @@ function bindField(){
   if(!document.querySelector("#field-sheet")?.showModal)return;
   const on=(id,fn)=>document.querySelector("#"+id)?.addEventListener("click",fn);
   on("field-menu",()=>{document.querySelector("#toggle-nav").click();document.querySelector("#menu-search").focus()});
-  on("field-add",openQuickRecord);
+  on("field-add",()=>{
+    const sheet=fieldSheet("Record activity",fieldChoices().map(k=>`<button data-kind="${k}">${uiIcon({feed:"box",mortality:"fish",samples:"trend",readings:"water"}[k])}${fieldKinds[k]}</button>`).join(""));
+    sheet.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
+      sheet.close();
+      if(fieldChoices().includes(b.dataset.kind))openForm(b.dataset.kind);
+    });
+  });
   on("field-alerts",()=>{
     const rows=waterAlerts();
-    fieldSheet("Water alerts · "+rows.length,'<a href="#incidents" id="alert-log">Open alert centre</a>'+(rows.map(a=>`<a href="#monitoring" data-pond="${esc(a.pond.id)}" data-metric="${a.key}"><strong>${esc(a.pond.name)} · ${esc(a.label)}</strong><span>${esc(a.status)}${a.r?" · "+num(a.value)+" "+esc(a.unit):""}</span></a>`).join("")||"<p>No active water alerts.</p>"));
-    document.querySelector("#alert-log").onclick=()=>document.querySelector("#field-sheet").close();
+    fieldSheet("Water alerts · "+rows.length,rows.map(a=>`<a href="#monitoring" data-pond="${esc(a.pond.id)}" data-metric="${a.key}"><strong>${esc(a.pond.name)} · ${esc(a.label)}</strong><span>${esc(a.status)}${a.r?" · "+num(a.value)+" "+esc(a.unit):""}</span></a>`).join("")||"<p>No active water alerts.</p>");
   });
   on("theme-toggle",async()=>{
     const theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
@@ -164,132 +194,3 @@ async function syncField(manual=false){
 window.addEventListener("offline",updateQueue);
 window.addEventListener("online",()=>{updateQueue();syncField()});
 if(typeof setInterval==="function")setInterval(()=>{if(user&&fieldQueue().length)syncField()},30000);
-
-const roundChecks=[
-  ["fishCheck","Fish behaviour"],["waterCheck","Water condition"],
-  ["equipmentCheck","Equipment"],["barrierCheck","Nets, banks or barriers"]
-];
-Object.assign(labels,Object.fromEntries(roundChecks),{shift:"Shift",flagged:"Exception logged",actorId:"Recorder ID"});
-const roundShifts=["Morning","Afternoon","Night"];
-Object.assign(definitions,{
-  fieldRounds:{title:"Shift round",group:"Farm operations",icon:"✓",
-    description:"Record what you observed. Choose Not checked for anything you could not inspect. Save measured values separately in Water quality.",
-    fields:[when,relation("pondId","Pond, cage or tank","ponds"),field("shift","Shift","select",roundShifts),
-      ...roundChecks.map(([key,label])=>field(key,label,"select",["Checked","Issue","Not checked"])),
-      field("note","Handover note or next action")],
-    columns:["date","shift","pondId","createdBy","note"]},
-  handover:{title:"Shift handover",group:"Daily work",icon:"✓",control:true,
-    description:"Check the latest notes before walking the farm. Only synced rounds count towards coverage."},
-  oversight:{title:"Operations review",group:"Daily work",icon:"✓",control:true,
-    description:"Review submitted rounds and follow up on corrections. A second person must sign off."}
-});
-Object.assign(permissionResource,{fieldRounds:"work",handover:"work",oversight:"work"});
-
-function roundsPage(k){
-  const review=k==="oversight";
-  return `<section class="panel bi rounds">
-    <div class="bi-tools">
-      ${review?'<label>Review status<select id="round-state"><option>Open</option><option>Awaiting review</option><option>Correction pending</option><option>Recheck</option><option>Verified</option><option>All</option></select></label>':`<label>Round date<input type="date" id="round-date" value="${today()}"></label>`}
-      <label>Shift<select id="round-shift"><option value="">All shifts</option>${roundShifts.map(s=>`<option>${s}</option>`).join("")}</select></label>
-      <label>Unit<select id="round-unit"><option value="">All units</option>${list("ponds").map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
-      ${!review&&canWrite("fieldRounds")?'<button data-round-add="">Record round</button>':""}
-      ${review&&hasPermission("work.export")?'<button id="round-csv">Export selection</button>':""}
-    </div>
-    <div class="unit-links"><a href="#${review?"handover":"oversight"}">${review?"Shift handover":"Operations review"}</a><a href="#fieldRounds">Round log</a><a href="#tasks">Tasks</a></div>
-    <div id="round-results"></div>
-  </section>`;
-}
-function roundRows(){
-  const history=new Map(),tasks=new Map(list("tasks").map(t=>[t.id,t]));
-  for(const h of list("roundReviews")){
-    if(!history.has(h.roundId))history.set(h.roundId,[]);
-    history.get(h.roundId).push(h);
-  }
-  return list("fieldRounds").reverse().map(r=>{
-    const events=history.get(r.id)||[],last=events.at(-1),task=tasks.get(last?.taskId);
-    const state=!last?"Awaiting review":last.status==="Verified"?"Verified":task?.status==="Completed"?"Recheck":"Correction pending";
-    return {r,events,last,task,state,unit:referenceName("ponds",r.pondId),late:state==="Correction pending"&&task?.dueDate<today()};
-  });
-}
-function roundCard(row,review){
-  const {r,state,events,task,late,unit}=row;
-  const needsReview=review&&["Awaiting review","Recheck"].includes(state)&&hasPermission("work.approve");
-  return `<article class="bi-card">
-    <small class="${late||r.flagged&&state!=="Verified"?"bi-warn":""}">${state}${late?" · Overdue":""}${r.flagged?" · Exception logged":""}</small>
-    <h3>${esc(unit)}</h3><small>${esc(r.date)} · ${esc(r.shift)} · ${esc(r.createdBy)}</small>
-    <p>${esc(r.note)}</p>
-    <dl>${roundChecks.map(([key,label])=>`<div><dt>${label}</dt><dd class="${r[key]==="Checked"?"":"bi-warn"}">${esc(r[key])}</dd></div>`).join("")}</dl>
-    ${events.length?`<details ${state==="Verified"?"":"open"}><summary>Review history (${events.length})</summary>
-      ${events.map(h=>`<p><b>${esc(h.status)}</b> · ${esc(h.createdBy)}<br>${esc(new Date(h.createdAt).toLocaleString())}<br>${esc(h.note)}</p>`).join("")}</details>`:""}
-    ${task?`<p>${esc(task.owner)} · Due ${esc(task.dueDate)} · ${esc(task.status)}</p>`:""}
-    <div class="bi-tools">
-      ${state==="Correction pending"&&hasPermission("work.update")?`<button data-finish="${esc(task.id)}">Mark correction complete</button>`:""}
-      ${needsReview?r.actorId===user.id?"<small>Waiting for another reviewer</small>":`<button data-review="${esc(r.id)}">Review round</button>`:""}
-    </div>
-  </article>`;
-}
-function bindRounds(k){
-  if(!["handover","oversight"].includes(k))return;
-  const review=k==="oversight",panel=document.querySelector(".rounds");
-  if(!panel)return;
-  const find=id=>panel.querySelector("#round-"+id),results=find("results");
-  let selected=[];
-  function paint(){
-    const unit=find("unit").value,shift=find("shift").value,date=find("date")?.value||today();
-    const rows=roundRows().filter(({r})=>(!unit||unit===r.pondId)&&(!shift||shift===r.shift)&&(review||r.date===date));
-    const open=rows.filter(x=>x.state!=="Verified"),filter=find("state")?.value;
-    selected=!review||filter==="All"?rows:filter==="Open"?open:rows.filter(x=>x.state===filter);
-    const units=list("ponds").filter(p=>!unit||p.id===unit);
-    const missing=units.filter(p=>!rows.some(x=>x.r.pondId===p.id));
-    const overdue=list("tasks").filter(t=>t.status==="Pending"&&t.dueDate<today()&&(!unit||t.pondId===unit));
-    const stats=review?[[open.length,"Open rounds"],[open.filter(x=>x.r.flagged).length,"With exceptions"],[open.filter(x=>x.late).length,"Late corrections"]]:
-      [[units.length-missing.length,"Units visited"],[missing.length,"Without a round"],[rows.filter(x=>x.r.flagged).length,"Exceptions logged"]];
-    results.innerHTML=`<div class="round-summary">${stats.map(([n,text])=>`<div><strong>${n}</strong>${text}</div>`).join("")}</div>
-      ${review&&overdue.length?`<details><summary>Overdue tasks for selected units · All shifts (${overdue.length})</summary>${overdue.map(t=>`<p>${esc(t.name)} · ${esc(t.owner)} · ${esc(t.dueDate)}</p>`).join("")}</details>`:""}
-      ${!review&&missing.length?`<h3>Without a round</h3><div class="bi-tools">${missing.map(p=>canWrite("fieldRounds")?`<button data-round-add="${esc(p.id)}">+ ${esc(p.name)}</button>`:`<span>${esc(p.name)}</span>`).join("")}</div>`:""}
-      <h2>${selected.length} ${review?"review record":"round"}${selected.length===1?"":"s"}</h2>
-      <div class="bi-grid">${selected.map(x=>roundCard(x,review)).join("")||"<p>No matching rounds.</p>"}</div>`;
-    if(find("csv"))find("csv").disabled=!selected.length;
-  }
-  panel.onchange=paint;
-  panel.onclick=e=>{
-    const b=e.target.closest("button");
-    if(!b)return;
-    if(b.hasAttribute("data-round-add")){
-      openForm("fieldRounds");
-      document.querySelector("#f-pondId").value=b.dataset.roundAdd||find("unit").value;
-      document.querySelector("#f-date").value=find("date").value||today();
-      document.querySelector("#f-shift").value=find("shift").value;
-    }
-    if(b.dataset.finish&&confirm("Has the corrective work been completed?"))changeStatus("tasks",b.dataset.finish);
-    if(b.dataset.review)reviewRound(selected.find(x=>x.r.id===b.dataset.review));
-    if(b===find("csv")&&hasPermission("work.export")){
-      const rows=[["Unit","Date","Shift","Recorder","Status","Handover",...roundChecks.map(x=>x[1]),"Reviewer","Decision note","Owner","Due","Task status"],
-        ...selected.map(({r,state,unit,last,task})=>[unit,r.date,r.shift,r.createdBy,state,r.note,...roundChecks.map(([key])=>r[key]),last?.createdBy,last?.note,task?.owner,task?.dueDate,task?.status])];
-      const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/^(\s*[=+@-])/,"'$1").replaceAll('"','""')+'"').join(",")).join("\r\n");
-      download("\uFEFF"+csv,"text/csv;charset=utf-8","rounds-"+today()+".csv");
-    }
-  };
-  paint();
-}
-function reviewRound({r,last,unit}){
-  const farm=selectedFarm,actor=user.id,key=crypto.randomUUID();
-  const dialog=fieldSheet("Review · "+unit,`<form class="bi-form" id="round-decision">
-    <p>${esc(r.shift)} · ${esc(r.date)}<br>${esc(r.note)}</p>
-    <label>Decision<select name="status" required><option value="">Choose…</option><option>Correction required</option><option>Verified</option></select></label>
-    <fieldset hidden disabled><label>Assign to<input name="owner" required maxlength="120"></label><label>Due date<input name="dueDate" type="date" min="${esc(r.date)}" value="${today()}" required></label></fieldset>
-    <label>Verification evidence or corrective action<textarea name="note" maxlength="240" required></textarea></label>
-    <p role="alert"></p><button>Save decision</button></form>`);
-  const form=dialog.querySelector("form"),fields=form.querySelector("fieldset");
-  form.elements.status.onchange=()=>fields.hidden=fields.disabled=form.elements.status.value!=="Correction required";
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    const button=form.querySelector("button");
-    button.disabled=true;
-    try{
-      await api("/api/records/roundReviews","POST",{...Object.fromEntries(new FormData(form)),roundId:r.id,previousId:last?.id||null},farm,key,actor);
-      dialog.close();
-      await refresh({silent:true});
-    }catch(error){form.querySelector("[role=alert]").textContent=error.message;button.disabled=false}
-  };
-}

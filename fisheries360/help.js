@@ -9,59 +9,7 @@ Object.assign(definitions, {
 
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
-  "Partners and reporting": [
-    ["Supplier contacts","Keep the primary contact in Suppliers. Add other contacts, their responsibilities and purchase agreements to Supplier relationships.",
-      "Update or archive a contact when responsibilities change. Expand History to see earlier details and who changed them.","supplierDesk"],
-    ["Customer agreements","Record a reference, owner, effective date, expiry and reminder date for each agreement. Add notes after customer discussions.",
-      "Use Renew to extend an expiry or End contract to close it. The overview shows in-app reminders for open agreements. No message is sent externally.","customerDesk"],
-    ["Farm comparisons","Management reports show all posted income, expenses, profit or loss and cash balances for farms where you have finance access.",
-      "Switch between demo and live farms to see separate totals. Inter-farm transactions remain included. The comparison export requires permission at every listed farm.","reportDesk"],
-    ["Report schedules","Each farm has one shared schedule. Choose Daily, Weekly or Monthly. Starting today captures the current totals immediately. The next run is at midnight UTC.",
-      "A snapshot shows cumulative totals at capture time. The latest 24 are saved, including manual runs. Pause stops automatic captures. Reports stay inside the app.","reportDesk"]
-  ],
-  "Fish health and service": [
-    ["Screening","Plan a screening for a unit with a named owner and date. Log follow-up observations or finish with the result.",
-      "Open Fish health for observations and trends. Record actual treatment and mortality separately. A screening is an operational record, not a diagnosis.","biosecurity"],
-    ["Isolation","Isolation blocks stocking, catch, new reservations, sales invoices and dispatches for all batches associated with the unit, including prior catches.",
-      "Follow the farm's physical containment procedure. Log a recheck. Someone other than the isolator and latest rechecker must approve clearance. Separate catch holds and withdrawal dates still apply.","biosecurity"],
-    ["Service interval","Schedule a registered asset and enter the number of days between visits. Leave it blank for a single job.",
-      "Completing a recurring job creates one new visit from the UTC completion date, assigned to the original owner. An escalation changes the current owner inside Fisheries 360.","serviceBoard"],
-    ["Downtime and parts","Enter total minutes unavailable and describe the parts used. Zero downtime and None for parts are valid when applicable.",
-      "An optional link to an unused posted decrease of consumables documents parts without deducting them twice. Verify the issue first. Linked issues cannot be reversed.","serviceBoard"]
-  ],
-  "Stock and catch control": [
-    ["Replenishment","Stock planning shows on-hand quantities, open orders and unfilled posted requests. Uncovered means the amount still needed to reach the minimum after both.",
-      "Check approval drafts and delivery dates before requesting more. A request goes through approval and does not increase stock.","stockDesk"],
-    ["Physical count","Count in the item's own unit. Record the quantity and explain any discrepancy. A count alone leaves the balance unchanged.",
-      "Draft the difference and enter a unit value for increases. Submit for approval. If stock has changed, refresh and count again.","stockDesk"],
-    ["Catch traceability","Each recorded catch has an ID linking the fish batch and unit to reservations, buyers, invoices, dispatches and delivery acknowledgements.",
-      "Search by delivery reference to find the farm unit. Uninvoiced weight may already be reserved. Delivered weight includes subsequent returns.","catchDesk"],
-    ["Hold and release","A hold stops new reservations, invoices and dispatches for that catch. It does not recall delivered goods or notify buyers.",
-      "Record a reason and follow up with affected customers. Another user with sales approval permission must enter evidence to release the catch.","catchDesk"]
-  ],
-  "Shift work": [
-    ["Walk the farm","Choose the date and shift, then select an unvisited pond, cage or tank. Check behaviour, water, equipment and barriers.",
-      "Record actual measurements in Water quality. Choose Not checked when you could not inspect something. Both issues and skipped checks flag the round.","handover"],
-    ["Offline work","Keep the signed-in app open. Pending rounds stay on this device until the same account and farm reconnect.",
-      "Tap the pending count to retry sync. Check the server log before discarding a pending copy. Local entries do not count towards coverage.","fieldRounds"],
-    ["Independent sign-off","Managers and approvers can verify someone else's round or request a correction. Include a clear action, owner and due date.",
-      "Mark the linked task complete after the work is done. Return to Recheck and record the evidence. Counts cover all matching units, even when the list is filtered by status.","oversight"]
-  ],
-  "Monitoring and decisions": [
-    ["Alert response","Each unit and measurement has a shared activity history. The deadline starts when you acknowledge or escalate.",
-      "Name the responsible person or team and record what they should check. Review overdue checks in the app. No message is sent automatically.","incidents"],
-    ["Device health","Each gateway keeps its latest 60 contacts. Battery and signal are optional fields in the heartbeat.",
-      "Check when values were reported. A simulated contact is labelled separately. Confirm calibration dates before relying on a channel.","iot"],
-    ["Forecasts","With a provider enabled, the overview and weather screen check the configured location every ten minutes while visible.",
-      "Use the seven-day rain forecast to plan visits. The temperature is for outdoor air. Measure the water separately.","weather"],
-    ["Batch comparisons","FCR compares feed with net growth. Survival includes fish removed in recorded catches.",
-      "Compare species or units and investigate missing samples. The original target uses stocked count, planned survival and target weight. Compare this with caught weight plus the remaining forecast.","insights"]
-  ],
   "First steps": [
-    ["Farm map", "Open My farm · map to see ponds, square cages and tanks. Positions are grouped by row and sorted by number.",
-     "Choose Add unit or Edit unit. Give each location its own position such as A1 or A2. A 6 m square cage occupies 0.0036 ha.", "ponds"],
-    ["QR labels", "Open a unit, choose QR label and print. Scan with a phone camera and sign in with an assigned account.",
-     "Labels remain linked when you rename a unit or move it to a new row. Water tests use the selected unit. Feeding uses an active batch.", "ponds"],
     ["Choose your farm", "The farm selector sets which ponds, people and accounts you are working with.",
       "Check the farm name before adding records. Practise in a farm marked DEMO. Ask your administrator for access if a farm is missing.", "overview"],
     ["Set up a farm", "Use the setup guide to record the business, water source and production goals.",
@@ -126,32 +74,6 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
-  {date:"2026-12-22",title:"Partner relationships and management reports",items:[
-    ["Supplier agreements","Keep contact history and track upcoming and expired contracts.","supplierDesk"],
-    ["Customer agreements","Record conversations, renewals and changes of contact.","customerDesk"],
-    ["Management reports","Compare farms and schedule daily, weekly or monthly snapshots.","reportDesk"]
-  ]},
-  {date:"2026-12-22",title:"Screenings and equipment service",items:[
-    ["Biosecurity","Schedule checks, isolate units and document independent clearance after a recheck.","biosecurity"],
-    ["Service board","Plan recurring work, escalate jobs and track parts and downtime.","serviceBoard"]
-  ]},
-  {date:"2026-12-22",title:"Stock planning and catch controls",items:[
-    ["Stock planning","Compare incoming supplies and recorded counts. Send a difference for approval.","stockDesk"],
-    ["Catch traceability","Search buyer and delivery records, place holds and record independent releases.","catchDesk"]
-  ]},
-  {date:"2026-12-22",title:"Field operations and oversight",items:[
-    ["Shift handover","Log a checklist from a unit profile or the quick menu. Review coverage by shift.","handover"],
-    ["Operations review","Review exceptions, assign corrections, check completion and export the filtered register.","oversight"]
-  ]},
-  {date:"2026-12-22",title:"Water response and production analysis",items:[
-    ["Alert centre","Assign a check, escalate overdue work and record what was verified.","incidents"],
-    ["Device health","Review contacts, reported battery and signal, detected channels and calibration dates.","iot"],
-    ["Production insights","Compare output, targets and permitted financial figures. Export reports with the required permissions.","insights"]
-  ]},
-  {date:"2026-12-22",title:"Daily work and farm maps",items:[
-    ["Overview","Role-specific priorities and quick recording use your permissions at the selected farm.","overview"],
-    ["Farm map","Locate units, review stock and water, and print QR labels for ponds, square cages and tanks.","ponds"]
-  ]},
   {date:"2026-12-14",title:"Accounts and access",items:[
     ["My account","Use the profile menu to update preferences, review farm access and manage sign-in security.","myAccount"],
     ["Account management","Admins can invite users, reset passwords and revoke sessions. Farm role changes preview the affected user and farm before saving.","accountManagement"]

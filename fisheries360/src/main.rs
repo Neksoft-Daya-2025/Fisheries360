@@ -9,7 +9,6 @@ mod mfa;
 mod iot;
 mod onboarding;
 mod policy;
-mod reporting;
 mod payroll_api;
 mod storage;
 mod website;
@@ -71,7 +70,6 @@ fn initialize(path: &std::path::Path) -> ApiResult<()> {
     demo::schema(&conn)?;
     onboarding::schema(&conn)?;
     workflow::schema(&conn)?;
-    reporting::schema(&conn)?;
     conn.execute_batch("CREATE TABLE IF NOT EXISTS device_keys(token_hash TEXT PRIMARY KEY,farm_id INTEGER NOT NULL REFERENCES farms(id),device_id TEXT NOT NULL);").map_err(internal)?;
     let tx = conn
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
@@ -348,22 +346,7 @@ async fn add_record(
         if ["feed", "treatments"].contains(&kind.as_str()) {
             workflow::open_period(&tx, farm, &workflow::posting_date(&kind, &v)?)?;
         }
-        let mut payload = v.clone();
-        if kind == "catchControls" && v["status"] == "Released" {
-            policy::require(&tx, &u, farm, "sales.approve")?;
-        }
-        if kind=="healthEvents" {
-            let permission=if v["action"]=="Clear" {"production.approve"} else {"production.create"};
-            policy::require(&tx,&u,farm,permission)?;
-        }
-        if kind=="serviceEvents" && v["issueId"].as_str().is_some_and(|s|!s.is_empty()) {
-            policy::require(&tx,&u,farm,"inventory.read")?;
-        }
-        if matches!(kind.as_str(), "fieldRounds" | "roundReviews" | "catchControls" | "healthEvents") {
-            payload.as_object_mut().ok_or_else(|| invalid("Expected a record."))?
-                .insert("actorId".into(), json!(u.id));
-        }
-        let created = domain::apply(&mut doc, &kind, &payload, &u.name).map_err(invalid)?;
+        let created = domain::apply(&mut doc, &kind, &v, &u.name).map_err(invalid)?;
         storage::save(&tx, farm, &doc)?;
         enterprise::event(
             &tx,
@@ -494,15 +477,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .unwrap_or_else(|| PathBuf::from("data/mfa-master.key"));
     let vault_key =
         Arc::new(mfa::load_key(&key_path, &db).map_err(|e| std::io::Error::other(e.1))?);
-    let state = AppState {
+    let app = application(AppState {
         db: Arc::new(db),
         vault_key,
         require_mfa: std::env::var("FISHERIES_REQUIRE_MFA").as_deref() != Ok("0"),
-    };
-    let app = application(state.clone());
+    });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3600").await?;
     println!("Fisheries 360 ERP: http://127.0.0.1:3600 · multi-farm · INR");
-    reporting::start(state);
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
@@ -767,9 +748,6 @@ fn application(state: AppState) -> Router {
             "/api/periods",
             get(enterprise::periods).post(enterprise::set_period),
         )
-        .route("/qr.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../qr.js").as_slice()) }))
-        .route("/farm.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../farm.js").as_slice()) }))
-        .route("/insights.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../insights.js").as_slice()) }))
         .route("/field.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_bytes!("../field.js").as_slice()) }))
         .route("/field.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_bytes!("../field.css").as_slice()) }))
         .route("/app.webmanifest", get(|| async { ([(header::CONTENT_TYPE, "application/manifest+json")], include_bytes!("../app.webmanifest").as_slice()) }))
@@ -827,7 +805,6 @@ fn application(state: AppState) -> Router {
         .route("/api/users", get(users).post(create_user))
         .route("/api/users/{id}", patch(edit_user))
         .route("/api/portfolio", get(portfolio))
-        .route("/api/management-reports",get(reporting::get).post(reporting::update))
         .route("/api/state", get(get_state))
         .route("/api/backup", get(backup))
         .route("/api/device-keys/{device}", post(issue_device_key))

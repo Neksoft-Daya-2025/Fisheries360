@@ -19,18 +19,17 @@ pub const RESOURCES: &[&str] = &[
 ];
 pub fn resource(kind: &str) -> Option<&'static str> {
     Some(match kind {
-        "speciesPlans" | "monitoringProfiles" | "alertEvents" | "waterActions" | "fishObservations"
+        "speciesPlans" | "monitoringProfiles" | "waterActions" | "fishObservations"
         | "weatherReadings" | "ponds" | "batches" | "samples" | "mortality" | "feed"
-        | "healthEvents" | "readings" | "treatments" | "harvests" => "production",
+        | "readings" | "treatments" | "harvests" => "production",
         "farmProfiles" => "setup",
-        "inventory" | "stockCounts" | "stockAdjustments" => "inventory",
-        "supplierActivity" | "purchaseRequisitions" | "goodsReceipts" | "suppliers" | "purchases" | "payments" | "purchaseOrders" | "supplierDebitNotes"
+        "inventory" | "stockAdjustments" => "inventory",
+        "purchaseRequisitions" | "goodsReceipts" | "suppliers" | "purchases" | "payments" | "purchaseOrders" | "supplierDebitNotes"
         | "supplierRefunds" => "procurement",
-        "customerActivity" | "customers"
+        "customers"
         | "sales"
         | "receipts"
         | "salesOrders"
-        | "catchControls"
         | "salesReservations"
         | "dispatches"
         | "deliveries"
@@ -54,8 +53,8 @@ pub fn resource(kind: &str) -> Option<&'static str> {
             "people"
         }
         "attendance" => "attendance",
-        "assets" | "serviceEvents" | "maintenance" | "depreciationSchedules" | "depreciationEntries" => "assets",
-        "tasks" | "fieldRounds" | "roundReviews" => "work",
+        "assets" | "maintenance" | "depreciationSchedules" | "depreciationEntries" => "assets",
+        "tasks" => "work",
         "sensorMappings" | "deviceProfiles" | "devices" | "calibrations" | "weatherSettings" => "devices",
         "audit" => "audit",
         _ => return None,
@@ -65,12 +64,9 @@ pub fn catalog() -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for resource in RESOURCES {
         let actions: &[&str] = match *resource {
-            "assets" => &["read","create","update","export","approve","post","reverse","service"],
             "audit" => &["read", "export"],
             "attendance" => &["read", "create", "export"],
-            "work" => &["read", "create", "update", "approve", "export"],
-            "production" => &["read", "create", "update", "approve", "export"],
-            "devices" | "setup" => &["read", "create", "update", "export"],
+            "production" | "work" | "devices" | "setup" => &["read", "create", "update", "export"],
             "inventory" => &["read", "create", "export", "approve", "post", "reverse"],
             _ => &[
                 "read", "create", "update", "export", "approve", "post", "reverse",
@@ -117,7 +113,6 @@ fn defaults(role: &str) -> BTreeSet<String> {
                 &["read", "create", "update"],
             );
             grant(&["inventory", "devices", "assets"], &["read"]);
-            out.insert("assets.service".into());
         }
         "viewer" => grant(
             &["production", "inventory", "assets", "work", "devices"],
@@ -222,33 +217,6 @@ pub fn require(c: &Connection, u: &User, farm: i64, permission: &str) -> ApiResu
 }
 pub fn record(c: &Connection, u: &User, farm: i64, kind: &str, action: &str) -> ApiResult<()> {
     let res = resource(kind).ok_or_else(|| invalid("Unknown register."))?;
-    if matches!(kind,"supplierActivity"|"customerActivity") && action=="create" {
-        require(c,u,farm,&format!("{res}.read"))?;
-    }
-    if kind=="healthEvents" && action=="create" {
-        require(c,u,farm,"production.read")?;
-        if can(c,u,farm,"production.approve")? {return Ok(());}
-    }
-    if kind=="serviceEvents" && action=="create" {
-        require(c,u,farm,"assets.read")?;
-        if can(c,u,farm,"assets.service")? {return Ok(());}
-        return require(c,u,farm,"assets.update");
-    }
-    if kind == "catchControls" && action == "create" {
-        require(c,u,farm,"sales.read")?;
-        require(c,u,farm,"production.read")?;
-        if can(c,u,farm,"sales.approve")? { return Ok(()); }
-    }
-    if kind == "stockCounts" && action == "create" {
-        require(c,u,farm,"inventory.read")?;
-    }
-    if matches!(kind, "fieldRounds" | "roundReviews") && action == "create" {
-        require(c, u, farm, "work.read")?;
-        if kind == "roundReviews" {
-            return require(c, u, farm, "work.approve");
-        }
-        require(c, u, farm, "production.read")?;
-    }
     require(c, u, farm, &format!("{res}.{action}"))
 }
 pub fn filter(c: &Connection, u: &User, farm: i64, mut doc: Value) -> ApiResult<Value> {
