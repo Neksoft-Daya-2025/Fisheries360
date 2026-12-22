@@ -183,6 +183,9 @@ def chain():
         receivedBy="Buyer",
     )
     post("receipts", date=end, saleId=sale, amount=1000)
+    post("assets","manager",date=end,name="QA pump",category="Aeration",serial="P-012",amount=10)
+    spare=post("inventory","manager",date=end,name="Pump seals",category="Consumables",unit="each",quantity=4,minimum=1,unitCost=10)
+    post("stockAdjustments","manager",date=end,itemId=spare,direction="Decrease",quantity=1,unitCost=0,reason="Service kit")
     print("Production to delivery and receipt passed")
     employee = add(
         "manager",
@@ -448,6 +451,62 @@ def flows(pages, exe, directory, environment):
 
     # Scan a printed cage label across accounts without granting any extra rights.
     import cv2, numpy as np
+    def care(role,page,action,**values):
+        p=visit(role,page)
+        if page=="biosecurity":
+            p.fill("#care-query",unit["name"])
+        p.locator('[data-care="'+action+'"]').first.click()
+        p.fill("#care-form textarea","QA "+action)
+        for name,value in values.items():
+            p.fill('#care-form [name="'+name+'"]',value)
+        if action=="Complete":
+            p.select_option("#care-form select",index=1)
+        with p.expect_response(lambda r:"/api/records/" in r.url and r.request.method=="POST") as saved:
+            p.click("#care-form button")
+        assert saved.value.ok, saved.value.text()[:200]
+        p.wait_for_selector("#field-sheet",state="hidden")
+    state=api("admin","state")
+    unit=next(p for p in state["ponds"] if p["id"]==state["batches"][0]["pondId"])
+    for role in ["viewer","auditor","accountant","specialist"]:
+        api(role,"records/healthEvents",{},403)
+        api(role,"records/serviceEvents",{},403)
+    for action in ["Schedule","Follow-up","Finish","Isolate"]:
+        care("operator","biosecurity",action)
+    p=visit("viewer","biosecurity")
+    assert p.locator("#care-output article:has-text('Isolated')").count()==1
+    assert not p.locator("[data-care]").count()
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/health-"+("phone" if mobile else "desktop")+".png")
+    api("manager","records/harvests",dict(batchId=state["batches"][0]["id"],date="2026-01-01",count=1,weight=1),400)
+    care("operator","biosecurity","Recheck")
+    last=api("manager","state")["healthEvents"][-1]
+    api("operator","records/healthEvents",dict(pondId=unit["id"],previousId=last["id"],action="Clear",note="QA"),403)
+    care("approver","biosecurity","Clear")
+    assert not api("viewer","state")["healthEvents"][-1]["isolated"]
+    p=visit("manager","serviceBoard")
+    p.click("#plan-service")
+    p.select_option("#f-assetId",index=1)
+    for name,value in dict(name="Seal service",owner="Team",intervalDays="30",dueDate="2021-01-01").items():
+        p.fill("#f-"+name,value)
+    save(p)
+    care("operator","serviceBoard","Start")
+    care("operator","serviceBoard","Escalate",owner="Shift lead")
+    p=visit("manager","serviceBoard")
+    assert "Shift lead" in p.inner_text("#care-output")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/service-"+("phone" if mobile else "desktop")+".png")
+    care("operator","serviceBoard","Complete",parts="1 seal",downtimeMinutes="25")
+    state=api("manager","state")
+    assert len(state["maintenance"])==2 and state["maintenance"][-1]["owner"]=="Team"
+    assert state["serviceEvents"][-1]["issueId"] and state["serviceEvents"][-1]["downtimeMinutes"]==25
+    assert next(i for i in state["inventory"] if i["name"]=="Pump seals")["quantity"]==3
+    for page,term in [("serviceBoard","1 seal"),("biosecurity","QA Clear")]:
+        p=visit("auditor",page)
+        assert not p.locator("[data-care]").count()
+        with p.expect_download() as report:
+            p.click("#care-export")
+        assert term in report.value.path().read_text(encoding="utf8")
+    print("Screening, isolation, clearance, escalation, parts, downtime and recurrence passed")
     p=visit("viewer","stockDesk")
     assert not p.locator("[data-count],[data-order],#supply-export").count()
     assert not p.locator('a[href="#catchDesk"]').count()

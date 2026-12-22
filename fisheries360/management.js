@@ -132,3 +132,127 @@ function downloadOwnWageStatement(id){
  download(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Wage statement</title><style>body{font:15px system-ui;max-width:900px;margin:40px auto;padding:20px;color:#142f32}table{border-collapse:collapse;width:100%;margin:20px 0}th,td{border:1px solid #bbb;padding:10px;text-align:left}small{color:#555}</style><h1>${esc(farm?.name||"Farm")} · Wage statement</h1><p>${esc(w.employee.name)} · ${esc(w.employee.jobTitle)}</p><p>Period ${esc(r.periodStart)} through ${esc(r.periodEnd)} · Posting date ${esc(r.date)}</p>${table(["Basic earnings","Allowances","Gross","Employee deductions","Net wages","Employer contribution"],[[money(r.basicPaise),money(r.allowancePaise),money(r.grossPaise),money(r.deductionPaise),money(r.netPaise),money(r.employerContributionPaise)]])}<p>Paid ${money(paid)} · Remaining ${money(r.netPaise-paid)}</p>${r.calculationSnapshot?payrollCalculationPanel(r.calculationSnapshot):`<p>Calculation reference: ${esc(r.deductionReference||"Manual approved calculation")}</p>`}<small>Approved operational wage statement. Government-prescribed employer details and statutory formats require the entity’s reviewed configuration. Record ${esc(r.id)}.</small></html>`,"text/html;charset=utf-8",`wage-statement-${r.periodEnd}.html`);
 }
 if(!definitions.users.columns.includes("id"))definitions.users.columns.unshift("id");
+
+Object.assign(definitions,{
+  biosecurity:{title:"Biosecurity",group:"Daily work",control:true,icon:"✓",
+    description:"Schedule screenings, record findings and manage isolation for each pond, cage or tank."},
+  serviceBoard:{title:"Service board",group:"Daily work",control:true,icon:"⚙",
+    description:"Schedule equipment checks, escalate delayed jobs and record repairs, downtime and parts."}
+});
+Object.assign(permissionResource,{biosecurity:"production",serviceBoard:"assets"});
+labels.intervalDays="Repeat interval (days)";
+function unitIsolated(id){
+  return list("healthEvents").filter(e=>e.pondId===id).at(-1)?.isolated===true;
+}
+function carePage(k){
+  const health=k==="biosecurity";
+  const filters=health?["Isolated","Awaiting clearance","Scheduled","Follow-up","Not scheduled","Closed"]:["Pending","Started","Escalated","Completed"];
+  return `<section class="panel bi supply care-panel"><div class="bi-tools">
+    <label>Search<input type="search" id="care-query" placeholder="${health?"Unit or owner":"Asset, tag or owner"}"></label>
+    <label>Status<select id="care-status"><option>All</option><option>Overdue</option>${filters.map(x=>`<option>${x}</option>`).join("")}</select></label>
+    ${!health&&canWrite("maintenance")?'<button id="plan-service">Schedule service</button>':""}
+    ${canExport(k)?'<button id="care-export">Export selection</button>':""}</div>
+    <div class="unit-links">${(health?["fishMonitoring","fishObservations","mortality","treatments","catchDesk"]:["assets","maintenance","stockDesk","stockAdjustments"]).filter(canReadModule).map(key=>`<a href="#${key}">${esc(definitions[key].title)}</a>`).join("")}</div>
+    <details><summary>${health?"How isolation works":"How recurring jobs work"}</summary><p>${health?"Isolation blocks stocking, catching, reservations, invoices and dispatches for this unit, including earlier catches. Record a recheck before an independent reviewer clears it. Individual catch holds remain in effect. Follow your farm’s physical isolation and veterinary procedures separately.":"Escalation assigns the job to another person in this workspace. Completion schedules the next visit from the completion date in UTC. Record the actual downtime in minutes. Link an existing consumables issue to avoid counting stock twice."}</p></details>
+    <div id="care-output"></div></section>`;
+}
+function careRows(health){
+  const events=new Map();
+  for(const e of list(health?"healthEvents":"serviceEvents")){
+    const key=health?e.pondId:e.jobId;
+    if(!events.has(key))events.set(key,[]);
+    events.get(key).push(e);
+  }
+  return list(health?"ponds":"maintenance").map(item=>{
+    const history=events.get(item.id)||[],last=history.at(-1);
+    const asset=health?null:list("assets").find(a=>a.id===item.assetId);
+    const title=health?item.name:`${asset?.name||"Equipment"} · ${item.name}`;
+    let status,actions=[];
+    if(health){
+      status=!last?"Not scheduled":last.closed?"Closed":last.action==="Recheck"?"Awaiting clearance":last.isolated?"Isolated":last.action==="Schedule"?"Scheduled":"Follow-up";
+      if(hasPermission("production.create")){
+        actions=last?.isolated?["Recheck"]:!last||last.closed?["Schedule","Isolate"]:["Follow-up","Finish","Isolate"];
+      }
+      if(last?.action==="Recheck"&&hasPermission("production.approve")&&![last.actorId,last.isolator].includes(user.id))actions.push("Clear");
+    }else{
+      status=item.status==="Completed"?"Completed":last?.action==="Escalate"?"Escalated":last?.started?"Started":"Pending";
+      if(status!=="Completed"&&(canUpdate("maintenance")||hasPermission("assets.service"))){
+        actions=last?.started?["Escalate","Complete"]:["Start","Escalate","Complete"];
+      }
+    }
+    const owner=health?last?.owner:item.owner,due=health?last?.dueDate:item.dueDate;
+    const overdue=!!due&&due<today()&&status!=="Completed";
+    const priority=last?.isolated?0:overdue?1:status==="Escalated"?2:status==="Completed"||last?.closed?4:3;
+    return {item,title,tag:asset?.serial,history,last,status,owner,due,overdue,priority,actions};
+  }).sort((a,b)=>a.priority-b.priority||(a.due||"9999").localeCompare(b.due||"9999"));
+}
+function careCard(x,health){
+  const {item,title,tag,history,last,status,due,owner,overdue,actions}=x;
+  return `<article class="bi-card">
+    <small class="${x.priority<3?"bi-warn":""}">${esc(status)}${overdue?" · Overdue":""}${status==="Awaiting clearance"?" · Still isolated":""}</small>
+    <h3>${esc(title)}</h3>
+    ${health?"":`<small>${esc(tag)} · ${item.intervalDays?`Every ${num(item.intervalDays)} days`:"One-off"}</small>`}
+    ${due?`<p>${esc(owner)} · ${status==="Completed"?"Planned":"Due"} ${esc(due)}</p>`:""}
+    ${last?`<p>${esc(last.note)}</p>`:""}
+    ${last?.action==="Complete"?`<p>${num(last.downtimeMinutes)} min downtime · ${esc(last.parts)}${last.nextDue?`<br>Next visit ${esc(last.nextDue)}`:""}</p>`:""}
+    ${history.length?`<details><summary>History (${history.length})</summary>${history.slice().reverse().map(e=>`<p><b>${esc(e.action)}</b> · ${esc(e.createdBy)} · ${esc(new Date(e.createdAt).toLocaleString())}<br>${esc(e.note)}${e.owner?`<br>${esc(e.owner)} ${esc(e.dueDate||"")}`:""}${e.issueId?`<br>Issue ${esc(e.issueId)}`:""}</p>`).join("")}</details>`:""}
+    <div class="bi-tools">${actions.map(a=>`<button data-care="${a}" data-target="${esc(item.id)}">${esc(({Schedule:"Plan screening",Finish:"Finish screening",Clear:"Clear isolation","Follow-up":"Record follow-up"})[a]||a)}</button>`).join("")}</div></article>`;
+}
+function careDialog(x,action,health){
+  const farm=selectedFarm,actor=user.id,key=crypto.randomUUID();
+  const plan=health&&!["Finish","Clear"].includes(action);
+  const issues=action==="Complete"&&canReadModule("inventory")?list("stockAdjustments").filter(a=>a.direction==="Decrease"&&list("inventory").some(i=>i.id===a.itemId&&i.category==="Consumables")&&!list("serviceEvents").some(e=>e.issueId===a.id)):[];
+  const modal=fieldSheet(action+" · "+x.title,`<form class="bi-form" id="care-form">
+    ${action==="Isolate"?"<p>Saving immediately blocks new stocking, catch and sales activity for this unit.</p>":""}
+    ${action==="Clear"?"<p>Confirm that you independently reviewed the recheck. This will lift the unit restriction.</p>":""}
+    ${plan||action==="Escalate"?`<label>${action==="Escalate"?"Escalate to":"Responsible person"}<input name="owner" maxlength="120" required value="${esc(plan?x.owner||user.name:"")}"></label>`:""}
+    ${plan?`<label>${action==="Schedule"?"Screening date":"Next review date"}<input type="date" name="dueDate" value="${today()}" required></label>`:""}
+    ${action==="Complete"?`<label>Downtime in minutes<input type="number" min="0" step="1" name="downtimeMinutes" required></label>
+      <label>Parts used and quantities<input name="parts" required maxlength="240" placeholder="Enter None if no parts were used"></label>
+      ${issues.length?`<label>Posted parts issue (optional)<select name="issueId"><option value="">No linked issue</option>${issues.map(i=>`<option value="${esc(i.id)}">${esc(i.date)} · ${esc(referenceName("inventory",i.itemId))} × ${num(i.quantity)} · ${esc(i.reason)}</option>`).join("")}</select></label>`:""}`:""}
+    <label>${esc(({Clear:"Clearance evidence",Schedule:"Screening plan",Isolate:"Reason and containment steps",Recheck:"Recheck findings",Complete:"Work performed and outcome",Escalate:"Reason and next action"})[action]||"Findings and next steps")}<textarea required name="note" maxlength="240"></textarea></label>
+    <p role="alert"></p><button>Save ${esc(action.toLowerCase())}</button></form>`);
+  const form=modal.querySelector("form");
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const button=form.querySelector("button"),body=Object.fromEntries(new FormData(form));
+    button.disabled=true;
+    if(action==="Complete")body.downtimeMinutes=Number(body.downtimeMinutes);
+    try{
+      await api("/api/records/"+(health?"healthEvents":"serviceEvents"),"POST",{...body,action,
+        [health?"pondId":"jobId"]:x.item.id,previousId:x.last?.id||null},farm,key,actor);
+      modal.close();
+      await refresh({silent:true});
+    }catch(error){button.disabled=false;form.querySelector("[role=alert]").textContent=error.message}
+  };
+}
+function bindCare(k){
+  const panel=document.querySelector(".care-panel");
+  if(!panel)return;
+  const health=k==="biosecurity",rows=careRows(health),pick=id=>panel.querySelector("#care-"+id);
+  let selected=[];
+  function paint(){
+    const term=pick("query").value.trim().toLowerCase(),state=pick("status").value;
+    selected=rows.filter(x=>[x.title,x.owner,x.tag,x.last?.note].join(" ").toLowerCase().includes(term)&&(state==="All"||state===x.status||state==="Overdue"&&x.overdue));
+    const stats=health?[[rows.length,"Units"],[rows.filter(x=>x.last?.isolated).length,"Isolated"]]:
+      [[rows.filter(x=>x.status!=="Completed").length,"Open jobs"],[rows.reduce((n,x)=>n+(x.last?.downtimeMinutes||0),0),"Downtime (min)"]];
+    stats.push([rows.filter(x=>x.overdue).length,"Overdue"]);
+    pick("output").innerHTML=`<div class="round-summary">${stats.map(([n,label])=>`<div><strong>${num(n)}</strong>${label}</div>`).join("")}</div><div class="bi-grid">${selected.map(x=>careCard(x,health)).join("")||`<p>${rows.length?"No matching records.":health?"Register a farm unit first.":"No service jobs yet. Schedule a visit for a registered asset."}</p>`}</div>`;
+    if(pick("export"))pick("export").disabled=!selected.length;
+  }
+  pick("query").oninput=paint;
+  pick("status").onchange=paint;
+  panel.onclick=e=>{
+    const b=e.target.closest("button");
+    if(!b)return;
+    if(b.id==="plan-service")openForm("maintenance");
+    if(b.dataset.care)careDialog(rows.find(x=>x.item.id===b.dataset.target),b.dataset.care,health);
+    if(b===pick("export")&&canExport(k)){
+      const dataRows=selected.map(x=>[x.title,x.status,x.owner,x.due,x.last?.note,x.last?.createdBy,...(health?[x.last?.isolated?"Yes":"No"]:[x.tag,x.last?.downtimeMinutes,x.last?.parts,x.last?.nextDue])]);
+      const headings=["Record","Status","Owner","Due","Last note","Recorder",...(health?["Isolated"]:["Asset tag","Downtime minutes","Parts","Next visit"])];
+      const csv=[headings,...dataRows].map(row=>row.map(v=>'"'+String(v??"").replace(/^(\s*[=+@-])/,"'$1").replaceAll('"','""')+'"').join(",")).join("\r\n");
+      download("\uFEFF"+csv,"text/csv;charset=utf-8",k+"-"+today()+".csv");
+    }
+  };
+  paint();
+}

@@ -59,20 +59,20 @@ function unitStock(p){
 function farmBoard(full){
   if(!canReadModule("ponds"))return "";
   const alerts=waterAlerts(), rows=list("ponds").map(p=>{
-    const issues=alerts.filter(a=>a.pond.id===p.id);
-    return {p,issues,stock:unitStock(p)};
+    const issues=alerts.filter(a=>a.pond.id===p.id),isolated=unitIsolated(p.id);
+    return {p,issues,isolated,stock:unitStock(p)};
   });
   const total=rows.reduce((sum,r)=>sum+r.stock.kg,0), flagged=rows.filter(r=>r.issues.length).length;
-  rows.sort((a,b)=>full?(a.p.layoutSlot||"~").localeCompare(b.p.layoutSlot||"~","en",{numeric:true}):b.issues.length-a.issues.length);
+  rows.sort((a,b)=>full?(a.p.layoutSlot||"~").localeCompare(b.p.layoutSlot||"~","en",{numeric:true}):Number(b.isolated)-Number(a.isolated)||b.issues.length-a.issues.length);
   let zone="";
-  const cards=(full?rows:rows.slice(0,3)).map(({p,issues,stock})=>{
+  const cards=(full?rows:rows.slice(0,3)).map(({p,issues,isolated,stock})=>{
     const type=p.unitType||"Pond",temp=metricState(p,"temperature"),oxygen=metricState(p,"oxygen");
     const band=p.layoutSlot?.[0]||"Unplaced",group=full&&zone!==band;
     zone=band;
     const reading=(s,unit)=>s.r?num(s.value)+unit+(s.stale?" (old)":""):"—";
     return `${group?`<h3>${band==="Unplaced"?band:"Row "+esc(band)}</h3>`:""}
-    <button type="button" class="unit-card" data-unit-id="${esc(p.id)}" data-type="${esc(type)}" data-alert="${issues.length>0}">
-      <span class="unit-line"><span class="unit-shape"></span>${esc(p.layoutSlot)} ${esc(type)}<small>${issues.length?issues.length+(issues.length===1?" alert":" alerts"):oxygen.r?"No alerts":"No oxygen data"}</small></span>
+    <button type="button" class="unit-card" data-unit-id="${esc(p.id)}" data-type="${esc(type)}" data-alert="${isolated||issues.length>0}">
+      <span class="unit-line"><span class="unit-shape"></span>${esc(p.layoutSlot)} ${esc(type)}<small>${isolated?"Isolated":issues.length?issues.length+(issues.length===1?" alert":" alerts"):oxygen.r?"No alerts":"No oxygen data"}</small></span>
       <strong>${esc(p.name)}</strong><span>${esc(stock.species)} · ${num(stock.count)} fish</span>
       <b>≈ ${num(stock.kg)} kg</b>
       <span>O₂ ${reading(oxygen," mg/L")} · Temp ${reading(temp," °C")}</span>

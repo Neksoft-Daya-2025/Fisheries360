@@ -12,6 +12,8 @@ mod finance;
 mod harvest;
 #[path = "monitoring.rs"]
 mod monitoring;
+#[path = "care.rs"]
+mod care;
 pub use monitoring::METRICS as WATER_METRICS;
 #[path = "payroll_rules.rs"]
 mod payroll_rules;
@@ -93,6 +95,8 @@ pub const COLLECTIONS: &[&str] = &[
     "attendance",
     "payroll",
     "assets",
+    "healthEvents",
+    "serviceEvents",
     "maintenance",
     "devices",
     "journal",
@@ -296,6 +300,9 @@ pub fn apply(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> {
     Ok(record)
 }
 fn ensure_saleable(d:&Value, harvest:&Value) -> Result<()> {
+    let catch=find(d,"harvests",harvest.as_str().ok_or("Missing catch.")?)?;
+    let batch=reference(d,"batches",&catch,"batchId")?;
+    care::available(d,&batch["pondId"])?;
     if rows(d,"catchControls").iter().rev().find(|r|r["harvestId"]==*harvest)
         .is_some_and(|r|r["status"]!="Released") {
         return Err("Catch on hold. An independent release is required.".into());
@@ -355,6 +362,7 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         }
         "batches" => {
             let pond = reference(d, "ponds", v, "pondId")?;
+            care::available(d,&pond["id"])?;
             let name = s(v, "name")?;
             unique(d, k, &name)?;
             if rows(d, k).iter().any(|b| {
@@ -425,6 +433,7 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
         "harvests" => {
             let on = date(v, "date")?;
             let b = active_batch(d, v, &on)?;
+            care::available(d,&b["pondId"])?;
             let bid = b["id"].as_str().unwrap();
             let count = whole(v, "count")?;
             if count > live_count(d, bid) {
@@ -683,10 +692,9 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             post(d, &rid, &on, "Fixed assets", &cash, amount);
             json!({"name":name,"category":s(v,"category")?,"date":on,"amountPaise":amount,"serial":s(v,"serial")?})
         }
-        "maintenance" => {
-            let a = reference(d, "assets", v, "assetId")?;
-            json!({"assetId":a["id"],"name":s(v,"name")?,"dueDate":date(v,"dueDate")?,"owner":s(v,"owner")?,"status":"Pending"})
-        }
+        "healthEvents" => care::health(d,v)?,
+        "maintenance" => care::schedule(d,v)?,
+        "serviceEvents" => care::service(d,v,actor)?,
         "fieldRounds" => {
             let pond = reference(d, "ponds", v, "pondId")?;
             let on = date(v, "date")?;
@@ -802,6 +810,10 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
 pub fn set_status(d: &mut Value, k: &str, key: &str, v: &Value, actor: &str) -> Result<()> {
     if k != "tasks" && k != "maintenance" {
         return Err("This register is append-only.".into());
+    }
+    if k=="maintenance" && (find(d,k,key)?["intervalDays"].as_i64().unwrap_or(0)>0 ||
+        rows(d,"serviceEvents").iter().any(|e|e["jobId"]==key)) {
+        return Err("Use the service board to record this job.".into());
     }
     let status = choice(v, "status", &["Pending", "Completed"])?;
     if k == "tasks" && status == "Pending" && rows(d,"roundReviews").iter().any(|r|
@@ -934,6 +946,9 @@ fn reverse_inner(
         .contains(&k)
     {
         return Err("This transaction type does not support financial reversal.".into());
+    }
+    if k=="stockAdjustments" && rows(d,"serviceEvents").iter().any(|r|r["issueId"]==key) {
+        return Err("This parts issue is linked to a completed service.".into());
     }
     let original = find(d, k, key)?;
     commerce::reverse_checks(d, k, key)?;

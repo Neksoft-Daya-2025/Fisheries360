@@ -350,7 +350,14 @@ async fn add_record(
         if kind == "catchControls" && v["status"] == "Released" {
             policy::require(&tx, &u, farm, "sales.approve")?;
         }
-        if matches!(kind.as_str(), "fieldRounds" | "roundReviews" | "catchControls") {
+        if kind=="healthEvents" {
+            let permission=if v["action"]=="Clear" {"production.approve"} else {"production.create"};
+            policy::require(&tx,&u,farm,permission)?;
+        }
+        if kind=="serviceEvents" && v["issueId"].as_str().is_some_and(|s|!s.is_empty()) {
+            policy::require(&tx,&u,farm,"inventory.read")?;
+        }
+        if matches!(kind.as_str(), "fieldRounds" | "roundReviews" | "catchControls" | "healthEvents") {
             payload.as_object_mut().ok_or_else(|| invalid("Expected a record."))?
                 .insert("actorId".into(), json!(u.id));
         }

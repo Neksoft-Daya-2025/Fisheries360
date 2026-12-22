@@ -1165,3 +1165,41 @@ fn catch_hold_blocks_sale_and_requires_another_reviewer() {
     assert!(ensure_saleable(&d,&catch["id"]).is_ok());
     assert!(apply(&mut d,"catchControls",&form,"reviewer").is_err());
 }
+
+#[test]
+fn isolation_blocks_catch_until_independent_clearance() {
+    let (mut d,p,_,b)=fixture();
+    let payload=json!({"batchId":b,"date":"2026-12-02","weight":1,"count":1});
+    let old=add(&mut d,"harvests",payload.clone());
+    let mut step=json!({"pondId":p,"action":"Isolate","note":"Review","owner":"Team","dueDate":"2026-12-02","actorId":1});
+    let first=add(&mut d,"healthEvents",step.clone());
+    assert!(apply(&mut d,"harvests",&payload,"tester").is_err());
+    assert!(ensure_saleable(&d,&old["id"]).is_err());
+    step["previousId"]=first["id"].clone();
+    step["action"]=json!("Clear");
+    step["actorId"]=json!(2);
+    assert!(apply(&mut d,"healthEvents",&step,"tester").is_err());
+    step["action"]=json!("Recheck");
+    let check=add(&mut d,"healthEvents",step.clone());
+    step["previousId"]=check["id"].clone();
+    step["action"]=json!("Clear");
+    assert!(apply(&mut d,"healthEvents",&step,"tester").is_err());
+    step["actorId"]=json!(3);
+    add(&mut d,"healthEvents",step);
+    add(&mut d,"harvests",payload);
+    assert!(ensure_saleable(&d,&old["id"]).is_ok());
+}
+#[test]
+fn recurring_service_is_atomic_and_cannot_be_completed_twice(){
+    let mut d=doc();
+    let asset=add(&mut d,"assets",json!({"name":"Pump","category":"Pump","serial":"P1","amount":50,"date":"2020-01-01"}));
+    let job=add(&mut d,"maintenance",json!({"assetId":asset["id"],"name":"Grease","owner":"Team","dueDate":"2020-01-02","intervalDays":30}));
+    assert!(set_status(&mut d,"maintenance",job["id"].as_str().unwrap(),&json!({"status":"Completed"}),"tester").is_err());
+    let mut event=json!({"jobId":job["id"],"action":"Complete","parts":"Seal","note":"Done","downtimeMinutes":12,"issueId":"missing"});
+    assert!(apply(&mut d,"serviceEvents",&event,"tester").is_err());
+    event["issueId"]=Value::Null;
+    let result=add(&mut d,"serviceEvents",event.clone());
+    assert_eq!(result["nextDue"],(Utc::now().date_naive()+chrono::Duration::days(30)).to_string());
+    assert!(apply(&mut d,"serviceEvents",&event,"tester").is_err());
+    assert_eq!(rows(&d,"maintenance").len(),2);
+}

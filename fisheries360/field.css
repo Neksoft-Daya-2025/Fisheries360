@@ -449,3 +449,26 @@
 #supply-form button{background:#10546a;color:white;justify-content:center}
 #supply-form small{overflow-wrap:anywhere}
 @media(max-width:600px){.supply .bi-tools label{max-width:100%}.supply .bi-tools :is(input,select),#supply-form :is(input,textarea){font-size:16px}}
+
+.care-panel .bi-grid{align-items:start}
+.care-panel summary{cursor:pointer;padding:12px 0}
+.care-panel .bi-tools button{white-space:normal;overflow-wrap:anywhere}
+#care-form button{background:#10546a;color:white;justify-content:center}
+#care-form select{width:100%}
+@media(max-width:600px){
+.care-panel .bi-tools label{flex-basis:100%}
+.care-panel .bi-card{padding:12px}
+#care-form :is(input,textarea,select){font-size:16px}
+}
+
+@media(max-width:600px){
+  .shell .panel.care-panel{display:flex;flex-direction:column;gap:10px;padding:14px}
+  .care-panel>.unit-links,.care-panel>details{order:2;margin:0}
+  .care-panel>.bi-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .care-panel>.bi-tools label{display:grid;gap:5px}
+  .care-panel>.bi-tools :is(input,select,button){width:100%;font-size:16px;padding:8px}
+  .care-panel>.bi-tools button{font-size:14px}
+  .care-panel>.bi-tools button:only-of-type{grid-column:1/-1}
+  .care-panel .round-summary{margin:4px 0 12px}
+  .care-panel .bi-card h3{margin:6px 0}
+}

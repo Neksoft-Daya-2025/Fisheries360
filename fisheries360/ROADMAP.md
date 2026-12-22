@@ -12,15 +12,20 @@ This is a working record reconstructed from released features. The original numb
 | 6 | Independent review and corrective work | Operations review |
 | 7 | Inventory counts, discrepancy approval and purchasing | Stock planning |
 | 8 | Catch-to-buyer tracing, holds and independent release | Catch traceability |
+| 9 | Screening plans, isolation and independent clearance | Biosecurity |
+| 10 | Recurring jobs, escalation, parts and downtime | Service board |
 
 ## Acceptance paths
 
 - A stock recorder saves a physical count. On-hand stock changes only when a linked adjustment is posted through the existing approval workflow. A stale or mismatched count cannot be used. Uncovered demand uses the minimum, posted requests and outstanding orders. Check drafts separately.
 - A sales user traces a proof of delivery to a catch and places a hold. New reservations, sales and dispatches are blocked. Another sales approver records a release. Auditors can export the summary. Holds do not notify customers, track external shipments or replace an external recall procedure.
 
+- Record a screening and isolate the unit. Confirm the farm map flags it and the server refuses catch and sales activity. Recheck, then clear with a separate production approver. Existing catch holds remain independent.
+- Schedule a recurring visit. An operator starts and escalates the job. On completion, record downtime and parts, optionally linking one posted consumables decrease. Confirm that the original owner receives the next job and no second stock deduction occurs.
+
 ## Proposed next work
 
-9. Fish health and biosecurity. Plan screenings, isolate affected units and track follow-up checks.
-10. Equipment maintenance. Plan recurring service, parts, downtime and escalation.
+11. Supplier and customer management, including contacts and contract renewals.
+12. Management reporting schedules and consolidated multi-farm comparisons.
 
-These two proposals are not committed release scope.
+These proposals require scope confirmation before implementation.

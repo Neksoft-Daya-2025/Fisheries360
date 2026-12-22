@@ -211,6 +211,8 @@ const workspaceSections = [
     ["My farm · map","fish","ponds"],
     ["Water quality","water","monitoring"],
     ["Fish health","fish","fishMonitoring"],
+    ["Biosecurity","shield","biosecurity"],
+    ["Service board","settings","serviceBoard"],
     ["Weather","weather","weather"],
     ["IoT command centre","signal","iot"],
     ["Alert centre","bell","incidents"],
@@ -543,6 +545,7 @@ function render() {
   bindInsights(k);
   bindRounds(k);
   bindSupply(k);
+  bindCare(k);
   const rail=document.querySelector(".farm-home .unit-grid");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();

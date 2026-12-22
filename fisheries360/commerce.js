@@ -488,11 +488,12 @@ function catchTracking(){
       return `<p><b>${esc(customer)}</b> · ${esc(order?.reference||"No order")} · ${esc(s.reference)}<br>Invoiced ${num(s.weight)} kg · Returned ${num(returned)} kg</p>${trucks.join("")}`;
     });
     const available=Math.max(0,h.weight-sold);
-    const flags=[held&&"Held",!held&&available>1e-8&&"Uninvoiced",pending&&"Delivery pending"].filter(Boolean);
+    const isolated=unitIsolated(batch?.pondId);
+    const flags=[isolated&&"Unit isolated",held&&"Held",!held&&available>1e-8&&"Uninvoiced",pending&&"Delivery pending"].filter(Boolean);
     const canAct=held?hasPermission("sales.approve")&&last.actorId!==user.id:canWrite("sales")||hasPermission("sales.approve");
     return {id:h.id,last,held,flags,search:refs,csv:[h.id,h.date,unit,batch?.name,batch?.species,h.weight,sold,delivered,held?"Held":"Clear",sales.map(s=>s.reference).join(" / ")],
       html:`<article class="bi-card">
-        <small class="${held?"bi-warn":""}">${flags.join(" · ")||"Fully invoiced"}</small>
+        <small class="${held||isolated?"bi-warn":""}">${flags.join(" · ")||"Fully invoiced"}</small>
         <h3>${esc(batch?.name||"Unlinked batch")} · ${num(h.weight)} kg</h3>
         <p>${esc(unit)} · ${esc(batch?.species)} · ${esc(h.date)}</p><small>Catch ID · ${esc(h.id)}</small>
         <p>Net invoiced ${num(sold)} kg · Delivered ${num(delivered)} kg</p>

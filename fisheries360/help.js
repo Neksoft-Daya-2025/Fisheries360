@@ -9,6 +9,16 @@ Object.assign(definitions, {
 
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
+  "Fish health and service": [
+    ["Screening","Plan a screening for a unit with a named owner and date. Log follow-up observations or finish with the result.",
+      "Open Fish health for observations and trends. Record actual treatment and mortality separately. A screening is an operational record, not a diagnosis.","biosecurity"],
+    ["Isolation","Isolation blocks stocking, catch, new reservations, sales invoices and dispatches for all batches associated with the unit, including prior catches.",
+      "Follow the farm's physical containment procedure. Log a recheck. Someone other than the isolator and latest rechecker must approve clearance. Separate catch holds and withdrawal dates still apply.","biosecurity"],
+    ["Service interval","Schedule a registered asset and enter the number of days between visits. Leave it blank for a single job.",
+      "Completing a recurring job creates one new visit from the UTC completion date, assigned to the original owner. An escalation changes the current owner inside Fisheries 360.","serviceBoard"],
+    ["Downtime and parts","Enter total minutes unavailable and describe the parts used. Zero downtime and None for parts are valid when applicable.",
+      "An optional link to an unused posted decrease of consumables documents parts without deducting them twice. Verify the issue first. Linked issues cannot be reversed.","serviceBoard"]
+  ],
   "Stock and catch control": [
     ["Replenishment","Stock planning shows on-hand quantities, open orders and unfilled posted requests. Uncovered means the amount still needed to reach the minimum after both.",
       "Check approval drafts and delivery dates before requesting more. A request goes through approval and does not increase stock.","stockDesk"],
@@ -106,6 +116,10 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-22",title:"Screenings and equipment service",items:[
+    ["Biosecurity","Schedule checks, isolate units and document independent clearance after a recheck.","biosecurity"],
+    ["Service board","Plan recurring work, escalate jobs and track parts and downtime.","serviceBoard"]
+  ]},
   {date:"2026-12-22",title:"Stock planning and catch controls",items:[
     ["Stock planning","Compare incoming supplies and recorded counts. Send a difference for approval.","stockDesk"],
     ["Catch traceability","Search buyer and delivery records, place holds and record independent releases.","catchDesk"]

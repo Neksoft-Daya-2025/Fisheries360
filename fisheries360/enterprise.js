@@ -249,6 +249,7 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+  if(k==="biosecurity"||k==="serviceBoard")return carePage(k);
   if(k==="stockDesk"||k==="catchDesk")return supplyPage(k);
   if(k==="handover"||k==="oversight")return roundsPage(k);
   if(k==="incidents")return incidentCentre();

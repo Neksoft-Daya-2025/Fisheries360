@@ -395,12 +395,13 @@ const definitions = {
     title: "Maintenance",
     group: "People & equipment",
     icon: "⚒",
-    description: "Schedule equipment maintenance and mark completed work.",
+    description: "Schedule equipment service. Leave the interval blank for a one-off job. Record work and parts on the service board.",
     fields: [
       relation("assetId", "Asset", "assets"),
       field("name", "Maintenance activity"),
       field("dueDate", "Due date", "date"),
       field("owner", "Responsible person"),
+      {...field("intervalDays","Repeat after completion (days, optional)","integer"),min:1,max:3650,optional:true},
     ],
     columns: ["name", "assetId", "dueDate", "owner", "status"],
   },
@@ -674,7 +675,7 @@ function rowsTable(k, rows, columns, interactive = true) {
       const cells = columns.map((c) => displayCell(k, r, c));
       if (interactive)
         cells.push(
-          `<button class="text-button" data-view="${esc(r.id)}">View</button>${k === "devices" && hasPermission("devices.update") ? `<button class="text-button" data-device-key="${esc(r.id)}">Issue / rotate token</button>` : ""}${k === "users" && canWrite(k) && r.id !== user.id ? ` <button class="text-button" data-access="${esc(r.id)}">${r.disabled ? "Enable" : "Disable"}</button>` : ""}${["costCentres", "projects", "ponds", "suppliers", "customers", "employees", "farms", "users"].includes(k) && canUpdate(k) ? ` <button class="text-button" data-edit="${esc(r.id)}">Edit</button>` : ""}${["tasks", "maintenance"].includes(k) && canUpdate(k) ? ` <button class="text-button" data-status="${esc(r.id)}">${r.status === "Completed" ? "Reopen" : "Complete"}</button>` : ""}`,
+          `<button class="text-button" data-view="${esc(r.id)}">View</button>${k === "devices" && hasPermission("devices.update") ? `<button class="text-button" data-device-key="${esc(r.id)}">Issue / rotate token</button>` : ""}${k === "users" && canWrite(k) && r.id !== user.id ? ` <button class="text-button" data-access="${esc(r.id)}">${r.disabled ? "Enable" : "Disable"}</button>` : ""}${["costCentres", "projects", "ponds", "suppliers", "customers", "employees", "farms", "users"].includes(k) && canUpdate(k) ? ` <button class="text-button" data-edit="${esc(r.id)}">Edit</button>` : ""}${k==="maintenance"?'<a href="#serviceBoard">Service board</a>':""}${k==="tasks" && canUpdate(k) ? ` <button class="text-button" data-status="${esc(r.id)}">${r.status === "Completed" ? "Reopen" : "Complete"}</button>` : ""}`,
         );
       return cells;
     }),
