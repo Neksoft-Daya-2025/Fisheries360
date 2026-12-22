@@ -54,7 +54,7 @@ pub fn resource(kind: &str) -> Option<&'static str> {
         }
         "attendance" => "attendance",
         "assets" | "maintenance" | "depreciationSchedules" | "depreciationEntries" => "assets",
-        "tasks" => "work",
+        "tasks" | "fieldRounds" | "roundReviews" => "work",
         "sensorMappings" | "deviceProfiles" | "devices" | "calibrations" | "weatherSettings" => "devices",
         "audit" => "audit",
         _ => return None,
@@ -66,7 +66,8 @@ pub fn catalog() -> BTreeSet<String> {
         let actions: &[&str] = match *resource {
             "audit" => &["read", "export"],
             "attendance" => &["read", "create", "export"],
-            "production" | "work" | "devices" | "setup" => &["read", "create", "update", "export"],
+            "work" => &["read", "create", "update", "approve", "export"],
+            "production" | "devices" | "setup" => &["read", "create", "update", "export"],
             "inventory" => &["read", "create", "export", "approve", "post", "reverse"],
             _ => &[
                 "read", "create", "update", "export", "approve", "post", "reverse",
@@ -217,6 +218,13 @@ pub fn require(c: &Connection, u: &User, farm: i64, permission: &str) -> ApiResu
 }
 pub fn record(c: &Connection, u: &User, farm: i64, kind: &str, action: &str) -> ApiResult<()> {
     let res = resource(kind).ok_or_else(|| invalid("Unknown register."))?;
+    if matches!(kind, "fieldRounds" | "roundReviews") && action == "create" {
+        require(c, u, farm, "work.read")?;
+        if kind == "roundReviews" {
+            return require(c, u, farm, "work.approve");
+        }
+        require(c, u, farm, "production.read")?;
+    }
     require(c, u, farm, &format!("{res}.{action}"))
 }
 pub fn filter(c: &Connection, u: &User, farm: i64, mut doc: Value) -> ApiResult<Value> {

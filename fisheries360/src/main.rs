@@ -346,7 +346,12 @@ async fn add_record(
         if ["feed", "treatments"].contains(&kind.as_str()) {
             workflow::open_period(&tx, farm, &workflow::posting_date(&kind, &v)?)?;
         }
-        let created = domain::apply(&mut doc, &kind, &v, &u.name).map_err(invalid)?;
+        let mut payload = v.clone();
+        if matches!(kind.as_str(), "fieldRounds" | "roundReviews") {
+            payload.as_object_mut().ok_or_else(|| invalid("Expected a record."))?
+                .insert("actorId".into(), json!(u.id));
+        }
+        let created = domain::apply(&mut doc, &kind, &payload, &u.name).map_err(invalid)?;
         storage::save(&tx, farm, &doc)?;
         enterprise::event(
             &tx,

@@ -1098,3 +1098,28 @@ fn incident_history_requires_current_predecessor() {
     add(&mut d,"alertEvents",v);
     assert_eq!(rows(&d,"alertEvents").len(),3);
 }
+
+#[test]
+fn shift_corrections_require_independent_review_and_completion() {
+    let (mut d,pond,_,_)=fixture();
+    let mut form=json!({"date":"2020-01-02","pondId":pond,"shift":"Morning","actorId":7,
+        "fishCheck":"Checked","equipmentCheck":"Not checked","waterCheck":"Checked","note":"Check net"});
+    assert!(apply(&mut d,"fieldRounds",&form,"worker").is_err());
+    form["barrierCheck"]=json!("Issue");
+    let round=apply(&mut d,"fieldRounds",&form,"worker").unwrap();
+    assert_eq!(round["flagged"],true);
+    let mut review=json!({"roundId":round["id"],"note":"Repair net","actorId":7,
+        "status":"Correction required","owner":"Crew","dueDate":"2020-01-03"});
+    assert!(apply(&mut d,"roundReviews",&review,"worker").is_err());
+    review["actorId"]=json!(9);
+    let first=add(&mut d,"roundReviews",review.clone());
+    assert!(apply(&mut d,"roundReviews",&review,"tester").is_err());
+    assert_eq!(rows(&d,"tasks").len(),1);
+    review["previousId"]=first["id"].clone();
+    review["status"]=json!("Verified");
+    assert!(apply(&mut d,"roundReviews",&review,"tester").is_err());
+    let task=first["taskId"].as_str().unwrap();
+    set_status(&mut d,"tasks",task,&json!({"status":"Completed"}),"worker").unwrap();
+    add(&mut d,"roundReviews",review);
+    assert!(set_status(&mut d,"tasks",task,&json!({"status":"Pending"}),"worker").is_err());
+}

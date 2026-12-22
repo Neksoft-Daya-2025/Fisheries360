@@ -91,14 +91,14 @@ function farmBoard(full){
 function unitProfile(p){
   if(!canReadModule("ponds")||!list("ponds").includes(p))return;
   const stock=unitStock(p),ids=new Set(stock.batches.map(b=>b.id));
-  const kinds=["speciesPlans","batchCostAllocations","batches","samples","feed","mortality","readings","treatments","harvests","fishObservations","waterActions","tasks","devices","expenses","sales"];
+  const kinds=["speciesPlans","batchCostAllocations","batches","samples","feed","mortality","readings","treatments","harvests","fishObservations","waterActions","fieldRounds","tasks","devices","expenses","sales"];
   const catches=new Set(list("harvests").filter(r=>ids.has(r.batchId)).map(r=>r.id));
   const history=kinds.filter(k=>definitions[k]?.columns&&canReadModule(k)).flatMap(k=>list(k).filter(r=>r.pondId===p.id||ids.has(r.batchId)||catches.has(r.harvestId)).map(r=>({k,r,date:r.measuredAt||r.date||r.createdAt||""}))).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const plans=harvestRows.filter(r=>r.pondId===p.id&&r.planned);
   const url=new URL(location.pathname,location.origin);
   url.hash="ponds?"+new URLSearchParams({farm:selectedFarm,unit:p.id});
   const code=qrcode(0,"M");code.addData(url.href);code.make();
-  const actions=fieldChoices().filter(k=>k==="readings"||stock.active.length);
+  const actions=fieldChoices().filter(k=>["readings","fieldRounds"].includes(k)||stock.active.length);
   const sheet=fieldSheet(p.name,`<div class="unit-detail"><small>${esc(farms.find(f=>f.id===selectedFarm)?.name)} · ${esc(p.unitType||"Pond")} ${esc(p.layoutSlot)} · ${num(p.area*10000)} m²</small>
     <h3>${num(stock.count)} fish · ≈ ${num(stock.kg)} kg</h3><ul>${stock.lines.join("")||"<li>No active batches</li>"}</ul>
     ${plans.map(r=>`<p>${esc(r.species)} · Target ${esc(r.targetDate)} · ${num(r.targetWeight)} g · ${esc(fishPlanStatus(r))}</p>`).join("")}

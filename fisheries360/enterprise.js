@@ -248,6 +248,7 @@ function documentButtons(d) {
   return buttons.join(" ");
 }
 function enterpriseContent(k) {
+  if(k==="handover"||k==="oversight")return roundsPage(k);
   if(k==="incidents")return incidentCentre();
   if(k==="insights")return productionReport();
  if(k==="myAccount")return personalAccount();

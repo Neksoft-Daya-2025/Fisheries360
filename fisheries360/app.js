@@ -77,6 +77,7 @@ const current = () => {
 };
 const canWrite = (k) => {
   if (["users", "farms"].includes(k)) return user?.role === "admin";
+  if(k==="fieldRounds"&&!hasPermission("production.read"))return false;
   const resource = permissionResource[k];
   return !!resource && hasPermission(resource + ".create");
 };
@@ -214,10 +215,13 @@ const workspaceSections = [
     ["IoT command centre","signal","iot"],
     ["Alert centre","bell","incidents"],
     ["Production insights","chart","insights"],
+    ["Shift handover","checklist","handover"],
+    ["Operations review","shield","oversight"],
     ["Tasks","checklist","tasks"],
     ["Approvals","document","documents"]
   ]],
   ["Farm operations", [
+    ["Round log","checklist","fieldRounds"],
     ["Fish & production","fish","batches speciesPlans samples mortality"],
     ["Feed & treatments","box","feed treatments fishObservations"],
     ["Water & weather logs","water","readings waterActions monitoringProfiles weatherReadings weatherSettings"],
@@ -536,6 +540,7 @@ function render() {
   bindField();
   bindFarmBoard(k);
   bindInsights(k);
+  bindRounds(k);
   const rail=document.querySelector(".farm-home .unit-grid");
   if(rail&&railPosition)rail.scrollLeft=railPosition;
   bindOnboarding();
@@ -612,7 +617,7 @@ function openForm(k, id = null) {
         if (f.type === "select")
           return (
             label +
-            `<select id="f-${f.key}" name="${f.key}">${f.source.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
+            `<select id="f-${f.key}" name="${f.key}" ${k==="fieldRounds"?'required><option value="">Choose…</option>':'>'}${f.source.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`
           );
         return (
           label +

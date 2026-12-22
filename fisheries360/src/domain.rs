@@ -70,6 +70,8 @@ pub const COLLECTIONS: &[&str] = &[
     "inventory",
     "stockAdjustments",
     "feed",
+    "fieldRounds",
+    "roundReviews",
     "tasks",
     "batches",
     "samples",
@@ -637,6 +639,60 @@ fn apply_inner(d: &mut Value, k: &str, v: &Value, actor: &str) -> Result<Value> 
             let a = reference(d, "assets", v, "assetId")?;
             json!({"assetId":a["id"],"name":s(v,"name")?,"dueDate":date(v,"dueDate")?,"owner":s(v,"owner")?,"status":"Pending"})
         }
+        "fieldRounds" => {
+            let pond = reference(d, "ponds", v, "pondId")?;
+            let on = date(v, "date")?;
+            // Local calendar dates can be one day ahead of UTC.
+            if on > (Utc::now() + chrono::Duration::hours(14)).date_naive().to_string() {
+                return Err("A field round cannot be recorded in the future.".into());
+            }
+            let shift = choice(v, "shift", &["Morning", "Afternoon", "Night"])?;
+            let checks = &["Checked", "Issue", "Not checked"];
+            let mut round = json!({"date":on,"shift":shift,"pondId":pond["id"],
+                "actorId":v["actorId"].as_i64().ok_or("Recorder required.")?,
+                "note":s(v,"note")?});
+            let mut flagged = false;
+            for key in ["fishCheck", "waterCheck", "equipmentCheck", "barrierCheck"] {
+                let outcome = choice(v, key, checks)?;
+                flagged |= outcome != "Checked";
+                round[key] = json!(outcome);
+            }
+            round["flagged"] = json!(flagged);
+            round
+        }
+        "roundReviews" => {
+            let round = reference(d, "fieldRounds", v, "roundId")?;
+            let reviewer = v["actorId"].as_i64().ok_or("Reviewer required.")?;
+            if round["actorId"] == reviewer {
+                return Err("A different person must review this round.".into());
+            }
+            let previous = rows(d,k).iter().rev().find(|r| r["roundId"] == round["id"]);
+            if previous.map(|r| &r["id"]).unwrap_or(&Value::Null) != &v["previousId"] {
+                return Err("The review changed. Refresh before continuing.".into());
+            }
+            if let Some(last) = previous {
+                if last["status"] == "Verified" {
+                    return Err("Already verified.".into());
+                }
+                if reference(d,"tasks",last,"taskId")?["status"] != "Completed" {
+                    return Err("Complete the corrective task before reviewing again.".into());
+                }
+            }
+            let status = choice(v,"status",&["Verified","Correction required"])?;
+            let note = s(v,"note")?;
+            let mut review = json!({"roundId":round["id"],"previousId":v["previousId"],
+                "actorId":reviewer,"date":today,"status":status,"note":note});
+            if status == "Correction required" {
+                let due = date(v,"dueDate")?;
+                if due.as_str() < round["date"].as_str().unwrap_or("") {
+                    return Err("The due date cannot precede the field round.".into());
+                }
+                let task = apply_inner(d, "tasks", &json!({"name":note,"dueDate":due,
+                    "owner":s(v,"owner")?,"pondId":round["pondId"]}), actor)?;
+                review["taskId"] = task["id"].clone();
+            }
+            review
+        }
         "tasks" => {
             let p = reference(d, "ponds", v, "pondId")?;
             json!({"pondId":p["id"],"name":s(v,"name")?,"dueDate":date(v,"dueDate")?,"owner":s(v,"owner")?,"status":"Pending"})
@@ -700,6 +756,10 @@ pub fn set_status(d: &mut Value, k: &str, key: &str, v: &Value, actor: &str) -> 
         return Err("This register is append-only.".into());
     }
     let status = choice(v, "status", &["Pending", "Completed"])?;
+    if k == "tasks" && status == "Pending" && rows(d,"roundReviews").iter().any(|r|
+        r["taskId"] == key && rows(d,"roundReviews").iter().any(|next| next["previousId"] == r["id"])) {
+        return Err("Reviewed corrections cannot be reopened. Create a new task.".into());
+    }
     let r = d[k]
         .as_array_mut()
         .unwrap()

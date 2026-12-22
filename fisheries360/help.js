@@ -9,6 +9,14 @@ Object.assign(definitions, {
 
 // Entries contain the term, its meaning, an example or next step and the relevant screen.
 const teamGuide = {
+  "Shift work": [
+    ["Walk the farm","Choose the date and shift, then select an unvisited pond, cage or tank. Check behaviour, water, equipment and barriers.",
+      "Record actual measurements in Water quality. Choose Not checked when you could not inspect something. Both issues and skipped checks flag the round.","handover"],
+    ["Offline work","Keep the signed-in app open. Pending rounds stay on this device until the same account and farm reconnect.",
+      "Tap the pending count to retry sync. Check the server log before discarding a pending copy. Local entries do not count towards coverage.","fieldRounds"],
+    ["Independent sign-off","Managers and approvers can verify someone else's round or request a correction. Include a clear action, owner and due date.",
+      "Mark the linked task complete after the work is done. Return to Recheck and record the evidence. Counts cover all matching units, even when the list is filtered by status.","oversight"]
+  ],
   "Monitoring and decisions": [
     ["Alert response","Each unit and measurement has a shared activity history. The deadline starts when you acknowledge or escalate.",
       "Name the responsible person or team and record what they should check. Review overdue checks in the app. No message is sent automatically.","incidents"],
@@ -88,6 +96,10 @@ const teamGuide = {
 
 // Add the newest group first. Use the date the change was made.
 const teamChanges = [
+  {date:"2026-12-22",title:"Field operations and oversight",items:[
+    ["Shift handover","Log a checklist from a unit profile or the quick menu. Review coverage by shift.","handover"],
+    ["Operations review","Review exceptions, assign corrections, check completion and export the filtered register.","oversight"]
+  ]},
   {date:"2026-12-22",title:"Water response and production analysis",items:[
     ["Alert centre","Assign a check, escalate overdue work and record what was verified.","incidents"],
     ["Device health","Review contacts, reported battery and signal, detected channels and calibration dates.","iot"],

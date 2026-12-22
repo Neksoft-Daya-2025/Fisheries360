@@ -416,3 +416,27 @@
 .bi-tools>*{flex:1 1 130px}
 }
 @media print{body:has(#report-body) :is(.sidebar,.header,.bi-tools,.field-nav){display:none!important}.bi-scroll{overflow:visible}.bi-scroll :is(th,td){font-size:9pt;padding:4px}}
+
+.rounds .bi-tools input,.bi-form select{font:inherit;border:1px solid #bdd0dc;padding:10px;border-radius:9px;min-height:44px;width:100%;box-sizing:border-box}
+.rounds .bi-tools button{white-space:normal;overflow-wrap:anywhere}
+.rounds .unit-links{margin:16px 0;display:flex;flex-wrap:wrap;gap:16px}
+.round-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.round-summary>div{background:var(--surface-alt,#edf5fa);padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.round-summary strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.rounds dl div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#dde7ef)}
+.rounds dd{margin:0;text-align:right}
+.rounds .bi-grid{align-items:start}
+.rounds .bi-card{background:var(--surface)}
+.rounds summary{padding:12px 0;cursor:pointer}
+#round-decision fieldset{border:0;margin:0;padding:0}
+#round-decision fieldset[hidden]{display:none}
+#round-decision button{color:white;background:#10546a;justify-content:center}
+[data-theme="dark"] .round-summary>div{background:#21394e;color:#edfbff}
+[data-theme="dark"] .bi .bi-warn{color:#ffb388}
+@media(max-width:550px){
+.round-summary{gap:5px;font-size:12px}
+.round-summary>div{padding:9px}
+.rounds .bi-tools label{width:100%;max-width:100%}
+.rounds .bi-tools select,.rounds input,#round-decision :is(input,select,textarea){font-size:16px}
+.rounds .bi-card{padding:12px}
+}

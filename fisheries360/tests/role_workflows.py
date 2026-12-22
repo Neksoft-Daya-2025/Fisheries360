@@ -448,6 +448,58 @@ def flows(pages, exe, directory, environment):
 
     # Scan a printed cage label across accounts without granting any extra rights.
     import cv2, numpy as np
+    p = visit("operator","handover")
+    p.select_option("#round-shift","Morning")
+    p.locator("#round-results [data-round-add]").first.click()
+    assert p.input_value("#f-pondId") and p.input_value("#f-shift")=="Morning"
+    for check in ["fishCheck","barrierCheck","waterCheck","equipmentCheck"]:
+        p.select_option("#f-"+check,"Issue" if check=="barrierCheck" else "Checked")
+    p.fill("#f-note","QA net needs repair")
+    p.context.set_offline(True)
+    try:
+        save(p)
+        p.wait_for_selector("#field-sync:has-text('1 pending')")
+    finally:
+        p.context.set_offline(False)
+    p.wait_for_selector(".rounds article:has-text('QA net needs repair')")
+    assert p.evaluate("fieldQueue().length")==0
+    record=api("operator","state")["fieldRounds"][-1]
+    assert record["flagged"]
+    decision=dict(roundId=record["id"],status="Verified",note="QA")
+    for role in ["viewer","operator","auditor","accountant","specialist"]:
+        api(role,"records/roundReviews",decision,403)
+    assert not visit("viewer","oversight").locator("[data-review],[data-finish],#round-csv").count()
+    p=visit("approver","oversight")
+    if "--capture" in sys.argv:
+        p.screenshot(path="data/qa/round-"+("phone" if mobile else "desktop")+".png")
+    p.click("[data-review]")
+    p.select_option("#round-decision select","Correction required")
+    p.fill("#round-decision [name=owner]","QA team")
+    p.fill("#round-decision textarea","Repair net and recheck")
+    p.click("#round-decision button")
+    p.wait_for_selector("#field-sheet",state="hidden")
+    state=api("admin","state")
+    assert state["roundReviews"][-1]["taskId"]==state["tasks"][-1]["id"]
+    p=visit("operator","oversight")
+    p.once("dialog",lambda d:d.accept())
+    p.click("[data-finish]")
+    p.wait_for_selector(".rounds article:has-text('Recheck')")
+    p=visit("manager","oversight")
+    p.click("[data-review]")
+    p.select_option("#round-decision select","Verified")
+    p.fill("#round-decision textarea","QA repair checked")
+    p.click("#round-decision button")
+    p.wait_for_selector("#field-sheet",state="hidden")
+    p=visit("auditor","oversight")
+    p.select_option("#round-state","Verified")
+    with p.expect_download() as report:
+        p.click("#round-csv")
+    assert "QA repair checked" in report.value.path().read_text(encoding="utf8")
+    api("approver","records/roundReviews",decision,400)
+    own=api("manager","records/fieldRounds",dict(record,actorId=-1))["fieldRounds"][-1]
+    assert own["actorId"]!=-1
+    api("manager","records/roundReviews",dict(decision,roundId=own["id"],actorId=-1),400)
+    print("Offline round, independent review, corrective task, audit export and access controls passed")
     p = pages["admin"]
     def configured(route):
         response = route.fetch()
