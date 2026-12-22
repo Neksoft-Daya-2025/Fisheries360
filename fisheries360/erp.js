@@ -843,7 +843,11 @@ function dashboard() {
       )
       .join("") ||
     '<p class="subtitle">Your farm activity will appear here.</p>'
-  }</section>` : ""}</div>${harvestHome()}${renewalReminders()}${weatherStrip()}${roleHome()}${farmBoard(false)}`;
+  }</section>` : ""}</div>${harvestHome()}${renewalReminders()}
+  <details id="overview-tools" data-farm="${esc(selectedFarm)}">
+    <summary>More farm tools</summary>
+    ${weatherStrip()}${roleHome()}${farmBoard(false)}
+  </details>`;
 }
 function reports() {
   const s = farmSummary(),

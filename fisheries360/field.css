@@ -498,3 +498,5 @@
 
 /* Radar stays dark in both workspace themes. */
 #fish-radar .radar-head h2, #fish-radar .radar-side h3 { color: #f4ffff !important; }
+
+#overview-tools > summary { cursor:pointer; padding:14px 0; font-weight:600; color:var(--text); }
